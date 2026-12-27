@@ -617,7 +617,23 @@
         let fbDb = null;
 
         try {
-           
+           const firebaseConfig = {
+            apiKey: "AIzaSyCD_g243-0gKGhIUzhjLfrQUpt6JOaX4SQ",
+            authDomain: "ig-planner-b4b9c.firebaseapp.com",
+            projectId: "ig-planner-b4b9c",
+            storageBucket: "ig-planner-b4b9c.firebasestorage.app",
+            messagingSenderId: "953768077128",
+            appId: "1:953768077128:web:9567f1c7e495362796b57d",
+            measurementId: "G-N9BNYPBQS0"
+        };
+
+        try {
+            fbApp = initializeApp(firebaseConfig);
+            fbAuth = getAuth(fbApp);
+            fbDb = getFirestore(fbApp);
+        } catch (err) {
+            console.warn('Błąd inicjalizacji Firebase – działam w trybie lokalnym.', err);
+        }
         } catch (err) {
             console.warn('Brak konfiguracji Firebase – działam w trybie lokalnym.', err);
         }
