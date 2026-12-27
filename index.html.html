@@ -61,12 +61,9 @@
             -webkit-tap-highlight-color: transparent;
             overscroll-behavior-y: contain;
         }
-        /* Safe area dla iPhone'ów z notchem i paskiem home */
         .pt-safe { padding-top: env(safe-area-inset-top); }
         .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
         .pb-nav-safe { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
-
-        /* Płynne animacje przejść widoków */
         .view-enter {
             animation: viewEnter 0.25s ease-out forwards;
         }
@@ -74,22 +71,17 @@
             from { opacity: 0; transform: translateY(6px); }
             to { opacity: 1; transform: translateY(0); }
         }
-        .no-scrollbar::-webkit-scrollbar {
-            display: none;
-        }
-        .no-scrollbar {
-            -ms-overflow-style: none;
-            scrollbar-width: none;
-        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     </style>
 </head>
 <body class="min-h-screen flex flex-col font-sans antialiased selection:bg-sage-200 selection:text-graphite-900">
 
     <!-- Toast (powiadomienia zamiast alert) -->
-    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden transition-all duration-300 w-[90%] max-w-sm">
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-[10000] hidden transition-all duration-300 w-[90%] max-w-sm">
         <div class="bg-graphite-900/95 backdrop-blur-md text-white px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 text-sm font-medium">
             <i id="toast-icon" data-lucide="check-circle-2" class="w-4 h-4 text-sage-400 shrink-0"></i>
-            <span id="toast-message" class="truncate">Powiadomienie</span>
+            <span id="toast-message" class="break-words">Powiadomienie</span>
         </div>
     </div>
 
@@ -152,7 +144,6 @@
                 </button>
             </div>
 
-            <!-- Przełącznik trybu Logowanie / Rejestracja -->
             <div class="grid grid-cols-2 bg-gray-100 p-1 rounded-2xl">
                 <button type="button" id="auth-tab-login" onclick="setAuthMode('login')" class="py-2 rounded-xl text-xs font-bold bg-white text-graphite-900 shadow-sm transition-all">
                     Zaloguj się
@@ -162,13 +153,11 @@
                 </button>
             </div>
 
-            <!-- Komunikat błędu -->
             <div id="auth-error-box" class="hidden bg-red-50 border border-red-200 text-red-700 text-xs rounded-2xl p-3 flex items-start gap-2">
                 <i data-lucide="alert-circle" class="w-4 h-4 shrink-0 mt-0.5"></i>
                 <span id="auth-error-text">Wystąpił błąd logowania.</span>
             </div>
 
-            <!-- Formularz e-mail + hasło -->
             <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-3.5">
                 <div id="auth-name-group" class="hidden">
                     <label for="auth-name" class="block text-xs font-bold text-gray-600 mb-1">Twoje imię</label>
@@ -197,7 +186,6 @@
                 <div class="border-t border-gray-200 w-full"></div>
             </div>
 
-            <!-- Logowanie Google -->
             <button type="button" onclick="handleGoogleSignIn()" id="google-signin-btn"
                 class="w-full py-3 rounded-2xl bg-white border border-gray-200 hover:bg-gray-50 text-graphite-800 font-semibold text-sm flex items-center justify-center gap-2.5 shadow-sm active:scale-[0.98] transition-all">
                 <svg class="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
@@ -263,7 +251,7 @@
         </div>
     </header>
 
-    <!-- Główna przestrzeń widoków (mobile-first: max-w-2xl wyśrodkowane) -->
+    <!-- Główna przestrzeń widoków -->
     <main class="flex-grow w-full max-w-2xl mx-auto px-4 pt-5 pb-nav-safe">
 
         <!-- WIDOK 1: GENERATOR -->
@@ -388,7 +376,7 @@
             </div>
         </section>
 
-        <!-- STAN ŁADOWANIA (overlay/karta) -->
+        <!-- STAN ŁADOWANIA -->
         <section id="loading-state" class="hidden bg-white rounded-3xl border border-sage-200 p-10 text-center space-y-4 view-enter mt-2">
             <div class="w-12 h-12 mx-auto rounded-full border-4 border-sage-100 border-t-sage-600 animate-spin"></div>
             <div>
@@ -399,7 +387,6 @@
 
         <!-- WIDOK 2: JADŁOSPIS -->
         <section id="view-plan" class="hidden space-y-5 view-enter">
-            <!-- Pusty stan gdy nie ma jeszcze planu -->
             <div id="plan-empty-state" class="bg-white rounded-3xl border border-sage-200/80 p-8 text-center space-y-4">
                 <div class="w-14 h-14 mx-auto rounded-2xl bg-sage-50 text-sage-600 flex items-center justify-center">
                     <i data-lucide="utensils-crossed" class="w-7 h-7"></i>
@@ -414,21 +401,15 @@
                 </button>
             </div>
 
-            <!-- Aktywny jadłospis -->
             <div id="plan-content-wrapper" class="hidden space-y-4">
-                <!-- Pasek akcji nad jadłospisem -->
                 <div class="flex items-center justify-between gap-2">
-                    <div id="day-pills-container" class="flex gap-2 overflow-x-auto no-scrollbar py-1 flex-grow">
-                        <!-- Dni -->
-                    </div>
+                    <div id="day-pills-container" class="flex gap-2 overflow-x-auto no-scrollbar py-1 flex-grow"></div>
                     <button onclick="openSaveModal()" title="Zapisz w ulubionych"
                         class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-sage-200 text-sage-700 text-xs font-semibold shadow-sm active:scale-95 transition-all">
                         <i data-lucide="bookmark-plus" class="w-4 h-4"></i>
                         <span class="hidden sm:inline">Zapisz</span>
                     </button>
                 </div>
-
-                <!-- Kontener na kafelki dnia -->
                 <div id="meals-container" class="space-y-4"></div>
             </div>
         </section>
@@ -446,7 +427,6 @@
             </div>
 
             <div id="shop-content-wrapper" class="hidden space-y-4">
-                <!-- Karta postępu zakupów -->
                 <div class="bg-white rounded-3xl border border-sage-200/80 p-5 shadow-sm space-y-3">
                     <div class="flex items-center justify-between gap-3">
                         <div>
@@ -458,18 +438,15 @@
                             Kopiuj
                         </button>
                     </div>
-                    <!-- Pasek postępu -->
                     <div class="w-full h-2.5 bg-sage-100 rounded-full overflow-hidden">
                         <div id="shop-progress-bar" class="h-full bg-sage-600 rounded-full transition-all duration-300" style="width: 0%"></div>
                     </div>
                 </div>
-
-                <!-- Alejki sklepowe -->
                 <div id="shopping-list-container" class="space-y-3"></div>
             </div>
         </section>
 
-        <!-- WIDOK 4: ZAPISANE / HISTORIA -->
+        <!-- WIDOK 4: ZAPISANE -->
         <section id="view-saved" class="hidden space-y-4 view-enter">
             <div class="flex items-center justify-between px-1">
                 <div>
@@ -492,9 +469,8 @@
             <div id="saved-list-container" class="space-y-3"></div>
         </section>
 
-        <!-- WIDOK 5: KONTO / PROFIL -->
+        <!-- WIDOK 5: KONTO -->
         <section id="view-account" class="hidden space-y-4 view-enter">
-            <!-- Stan niezalogowany (Gość) -->
             <div id="account-guest-card" class="bg-white rounded-3xl border border-sage-200/80 p-6 shadow-sm text-center space-y-4">
                 <div class="w-16 h-16 mx-auto rounded-3xl bg-sage-50 text-sage-600 flex items-center justify-center border border-sage-100">
                     <i data-lucide="cloud-off" class="w-8 h-8"></i>
@@ -515,12 +491,9 @@
                 </div>
             </div>
 
-            <!-- Stan zalogowany (Profil użytkownika) -->
             <div id="account-user-card" class="hidden space-y-4">
                 <div class="bg-white rounded-3xl border border-sage-200/80 p-5 shadow-sm flex items-center gap-4">
-                    <div id="profile-avatar" class="w-14 h-14 rounded-2xl bg-sage-600 text-white font-bold text-lg flex items-center justify-center shrink-0 shadow-sm overflow-hidden">
-                        U
-                    </div>
+                    <div id="profile-avatar" class="w-14 h-14 rounded-2xl bg-sage-600 text-white font-bold text-lg flex items-center justify-center shrink-0 shadow-sm overflow-hidden">U</div>
                     <div class="min-w-0 flex-grow">
                         <h2 id="profile-name" class="text-base font-bold text-graphite-900 truncate">Użytkownik</h2>
                         <p id="profile-email" class="text-xs text-gray-500 truncate">email@example.com</p>
@@ -531,7 +504,6 @@
                     </div>
                 </div>
 
-                <!-- Statystyki konta -->
                 <div class="grid grid-cols-2 gap-3">
                     <div class="bg-white rounded-3xl border border-sage-200/80 p-4 shadow-sm">
                         <div class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Zapisane plany</div>
@@ -545,7 +517,6 @@
                     </div>
                 </div>
 
-                <!-- Podsumowanie domyślnych preferencji -->
                 <div class="bg-white rounded-3xl border border-sage-200/80 p-5 shadow-sm space-y-3">
                     <div class="flex items-center justify-between">
                         <h3 class="text-sm font-bold text-graphite-900 flex items-center gap-2">
@@ -559,7 +530,6 @@
                     </div>
                 </div>
 
-                <!-- Akcje konta -->
                 <div class="space-y-2.5">
                     <button onclick="syncLocalToCloudManual()" class="w-full py-3.5 rounded-2xl bg-sage-50 hover:bg-sage-100 text-sage-800 border border-sage-200 font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-all">
                         <i data-lucide="refresh-cw" class="w-4 h-4"></i>
@@ -572,7 +542,6 @@
                 </div>
             </div>
 
-            <!-- Karta instalacji PWA (widoczna dla obu stanów) -->
             <div class="bg-white rounded-3xl border border-sage-200/80 p-4 shadow-sm flex items-center justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0">
                     <div class="w-10 h-10 rounded-xl bg-sage-50 text-sage-600 flex items-center justify-center shrink-0">
@@ -591,7 +560,7 @@
 
     </main>
 
-    <!-- DOLNA BELKA NAWIGACYJNA (Native Bottom Navigation Bar - 5 zakładek) -->
+    <!-- DOLNA BELKA NAWIGACYJNA -->
     <nav class="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-lg border-t border-sage-200/80 pb-safe shadow-[0_-4px_20px_rgba(0,0,0,0.04)]">
         <div class="max-w-2xl mx-auto grid grid-cols-5 px-1 py-1.5">
             <button onclick="switchView('generator')" id="nav-generator" class="flex flex-col items-center justify-center py-2 px-0.5 rounded-2xl text-sage-600 font-semibold transition-all">
@@ -657,7 +626,6 @@
             console.warn('Brak konfiguracji Firebase – działam w trybie lokalnym.', err);
         }
 
-        // Udostępnienie funkcji chmury do głównego skryptu aplikacji
         window.FirebaseBridge = {
             enabled: Boolean(fbApp && fbAuth && fbDb),
             auth: fbAuth,
@@ -705,7 +673,6 @@
         };
 
         if (fbAuth) {
-            // Jeśli środowisko dostarcza token niestandardowy, zaloguj tylko jeśli użytkownik nie ma jeszcze sesji
             onAuthStateChanged(fbAuth, async (user) => {
                 if (window.onFirebaseUserChanged) {
                     await window.onFirebaseUserChanged(user);
@@ -719,7 +686,6 @@
     </script>
 
     <script>
-        // Klucze localStorage
         const STORAGE_KEYS = {
             CURRENT_PLAN: 'ig_planer_current_plan_v2',
             PREFERENCES: 'ig_planer_preferences_v2',
@@ -727,7 +693,6 @@
             SAVED_PLANS: 'ig_planer_saved_plans_v2'
         };
 
-        // Stan aplikacji
         let currentMealPlan = null;
         let activeDayIndex = 0;
         let checkedShoppingItems = new Set();
@@ -736,11 +701,9 @@
         let currentUser = null;
         let authMode = 'login';
 
-        // API Gemini
-        const apiKey = "";
+        // Bezpieczny endpoint serwerowy na Vercel
         const apiUrl = '/api/gemini';
 
-        // Ukryty prompt systemowy (dietetyk kliniczny + polskie sklepy)
         const SYSTEM_PROMPT = `Jesteś doświadczonym polskim dietetykiem klinicznym specjalizującym się w insulinooporności i diecie o niskim indeksie glikemicznym (niski IG).
 Układasz praktyczne, smaczne jadłospisy oraz zamienniki.
 Zasady bezwzględne:
@@ -750,7 +713,6 @@ Zasady bezwzględne:
 4. Używaj wyłącznie łatwo dostępnych produktów z polskich sklepów (Biedronka, Lidl).
 5. Odpowiadaj WYŁĄCZNIE poprawnym formatem JSON zgodnym ze schematem.`;
 
-        // Schematy JSON
         const mealPlanSchema = {
             type: "OBJECT",
             properties: {
@@ -816,7 +778,6 @@ Zasady bezwzględne:
             required: ["type", "name", "giLevel", "prepTime", "calories", "protein", "fat", "carbs", "ingredients", "instructions"]
         };
 
-        // --- KONFIGURACJA PWA (Manifest + Ikona SVG + Service Worker) ---
         function initPWA() {
             const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
                 <rect width="512" height="512" rx="112" fill="#4b6c5b"/>
@@ -824,11 +785,8 @@ Zasady bezwzględne:
                 <path d="M160 360l96-96" stroke="#ffffff" stroke-width="28" stroke-linecap="round"/>
             </svg>`;
             const iconDataUri = `data:image/svg+xml;base64,${btoa(svgIcon)}`;
-
-            // Ustawienie ikony dla iOS
             document.getElementById('apple-touch-icon').href = iconDataUri;
 
-            // Dynamiczny Web App Manifest
             const manifest = {
                 name: "IG Planer – Insulinooporność",
                 short_name: "IG Planer",
@@ -846,32 +804,17 @@ Zasady bezwzględne:
 
             try {
                 const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
-                const manifestUrl = URL.createObjectURL(manifestBlob);
-                document.getElementById('dynamic-manifest').href = manifestUrl;
-            } catch (e) {
-                console.warn('Nie udało się utworzyć Blob Manifestu (sandbox).');
-            }
+                document.getElementById('dynamic-manifest').href = URL.createObjectURL(manifestBlob);
+            } catch (e) {}
 
-            // Bezpieczna rejestracja inline Service Workera z fallbackiem
-            if ('serviceWorker' in navigator && location.protocol === 'https:') {
-                try {
-                    const swCode = `
-                        self.addEventListener('install', () => self.skipWaiting());
-                        self.addEventListener('activate', (e) => e.waitUntil(clients.claim()));
-                        self.addEventListener('fetch', (e) => e.respondWith(fetch(e.request).catch(() => new Response('Offline'))));
-                    `;
-                    const swBlob = new Blob([swCode], { type: 'application/javascript' });
-                    const swUrl = URL.createObjectURL(swBlob);
-                    navigator.serviceWorker.register(swUrl).catch(() => {
-                        // Ciche wyciszenie błędu w środowiskach iframe/sandbox
-                    });
-                } catch (e) {
-                    // Ignorujemy ograniczenia sandbox
-                }
+            // Bezpieczne wyrejestrowanie starych Service Workerów, aby nie trzymały starej wersji index.html
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.getRegistrations().then((regs) => {
+                    for (let reg of regs) reg.unregister();
+                }).catch(() => {});
             }
         }
 
-        // Nasłuchiwanie zdarzenia instalacji na Androidzie / Chrome
         window.addEventListener('beforeinstallprompt', (e) => {
             e.preventDefault();
             deferredPrompt = e;
@@ -911,12 +854,10 @@ Zasady bezwzględne:
             closeInstallModal();
         }
 
-        // --- INICJALIZACJA APLIKACJI I ODCZYT Z LOCALSTORAGE ---
         window.onload = function() {
             initPWA();
             loadFromLocalStorage();
             lucide.createIcons();
-            // Jeśli użytkownik ma już wygenerowany plan, pokaż go od razu
             if (currentMealPlan) {
                 renderPlan();
                 renderShoppingList();
@@ -944,24 +885,18 @@ Zasady bezwzględne:
                         });
                     }
                 }
-
                 const planRaw = localStorage.getItem(STORAGE_KEYS.CURRENT_PLAN);
                 if (planRaw) currentMealPlan = JSON.parse(planRaw);
-
                 const checkedRaw = localStorage.getItem(STORAGE_KEYS.CHECKED_ITEMS);
                 if (checkedRaw) checkedShoppingItems = new Set(JSON.parse(checkedRaw));
-
                 const savedRaw = localStorage.getItem(STORAGE_KEYS.SAVED_PLANS);
                 if (savedRaw) savedPlans = JSON.parse(savedRaw);
-            } catch (e) {
-                console.warn('Błąd odczytu localStorage:', e);
-            }
+            } catch (e) {}
         }
 
         function savePreferences() {
             try {
-                const prefs = getPreferencesFromForm();
-                localStorage.setItem(STORAGE_KEYS.PREFERENCES, JSON.stringify(prefs));
+                localStorage.setItem(STORAGE_KEYS.PREFERENCES, JSON.stringify(getPreferencesFromForm()));
                 scheduleCloudSync();
                 updateProfilePrefsSummary();
             } catch (e) {}
@@ -1017,51 +952,40 @@ Zasady bezwzględne:
             } catch (e) {}
         }
 
-        // --- SYNCHRONIZACJA Z CHMURĄ (FIRESTORE) ---
         let cloudSyncTimer = null;
         function scheduleCloudSync() {
             if (!currentUser || !window.FirebaseBridge?.enabled) return;
             if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
-            cloudSyncTimer = setTimeout(() => {
-                pushStateToCloud(false);
-            }, 600);
+            cloudSyncTimer = setTimeout(() => pushStateToCloud(false), 600);
         }
 
         async function pushStateToCloud(showNotification = false) {
             if (!currentUser || !window.FirebaseBridge?.enabled) return;
             try {
-                const payload = {
+                await window.FirebaseBridge.saveUserData(currentUser.uid, {
                     preferences: getPreferencesFromForm(),
                     currentMealPlanJson: currentMealPlan ? JSON.stringify(currentMealPlan) : null,
                     checkedShoppingItems: Array.from(checkedShoppingItems),
                     savedPlansJson: JSON.stringify(savedPlans)
-                };
-                await window.FirebaseBridge.saveUserData(currentUser.uid, payload);
+                });
                 if (showNotification) showToast('Zsynchronizowano dane z chmurą!');
             } catch (e) {
-                console.warn('Błąd synchronizacji z Firestore:', e);
                 if (showNotification) showToast('Brak połączenia z chmurą – dane zapisane lokalnie.', true);
             }
         }
 
         async function syncLocalToCloudManual() {
-            if (!currentUser) {
-                openAuthModal('login');
-                return;
-            }
+            if (!currentUser) { openAuthModal('login'); return; }
             await pushStateToCloud(true);
         }
 
-        // Obsługa zmiany stanu zalogowania (wywoływana z modułu Firebase)
         window.onFirebaseUserChanged = async function(user) {
             currentUser = user;
             updateAccountUI();
-
             if (user && window.FirebaseBridge?.enabled) {
                 try {
                     const cloudData = await window.FirebaseBridge.loadUserData(user.uid);
                     if (cloudData) {
-                        // Jeśli w chmurze istnieją dane, wczytaj je i odśwież widok
                         if (cloudData.preferences) {
                             applyPreferencesToForm(cloudData.preferences);
                             localStorage.setItem(STORAGE_KEYS.PREFERENCES, JSON.stringify(cloudData.preferences));
@@ -1083,22 +1007,15 @@ Zasady bezwzględne:
                         renderSavedPlans();
                         updateAccountUI();
                     } else {
-                        // Nowe konto: wyślij dotychczasowe dane gościa z localStorage do chmury
                         await pushStateToCloud(false);
                     }
-                } catch (err) {
-                    console.warn('Nie udało się pobrać danych z chmury:', err);
-                }
+                } catch (err) {}
             }
         };
 
-        // --- UI KONTA / LOGOWANIA ---
         function handleHeaderAuthClick() {
-            if (currentUser) {
-                switchView('account');
-            } else {
-                openAuthModal('login');
-            }
+            if (currentUser) switchView('account');
+            else openAuthModal('login');
         }
 
         function openAuthModal(mode = 'login') {
@@ -1158,16 +1075,13 @@ Zasady bezwzględne:
             const name = document.getElementById('auth-name').value.trim();
             const email = document.getElementById('auth-email').value.trim();
             const password = document.getElementById('auth-password').value;
-
             if (password.length < 6) {
                 showAuthError('Hasło musi mieć co najmniej 6 znaków.');
                 return;
             }
-
             const btn = document.getElementById('auth-submit-btn');
             btn.disabled = true;
             btn.textContent = authMode === 'login' ? 'Logowanie...' : 'Tworzenie konta...';
-
             try {
                 if (authMode === 'login') {
                     await window.FirebaseBridge.loginEmail(email, password);
@@ -1226,10 +1140,8 @@ Zasady bezwzględne:
                 headerAuthBtn.innerHTML = currentUser.photoURL
                     ? `<img src="${currentUser.photoURL}" alt="" class="w-full h-full object-cover rounded-xl">`
                     : initials;
-
                 guestCard.classList.add('hidden');
                 userCard.classList.remove('hidden');
-
                 document.getElementById('profile-name').textContent = currentUser.displayName || 'Użytkownik IG Planer';
                 document.getElementById('profile-email').textContent = currentUser.email || 'Konto połączone';
                 document.getElementById('profile-stat-plans').textContent = String(savedPlans.length);
@@ -1244,7 +1156,6 @@ Zasady bezwzględne:
                 headerStatus.textContent = 'Tryb gościa (lokalny)';
                 headerAuthBtn.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-graphite-900 text-white hover:bg-graphite-800 active:scale-95 transition-all';
                 headerAuthBtn.innerHTML = `<i data-lucide="user" class="w-3.5 h-3.5"></i><span>Zaloguj</span>`;
-
                 guestCard.classList.remove('hidden');
                 userCard.classList.add('hidden');
             }
@@ -1262,51 +1173,48 @@ Zasady bezwzględne:
             `;
         }
 
-        // --- NAWIGACJA DOLNA ---
         function switchView(viewName) {
             const views = ['generator', 'plan', 'shop', 'saved', 'account'];
             views.forEach(v => {
                 document.getElementById(`view-${v}`).classList.add('hidden');
-                const navBtn = document.getElementById(`nav-${v}`);
-                navBtn.className = "relative flex flex-col items-center justify-center py-2 px-0.5 rounded-2xl text-gray-400 font-medium transition-all";
+                document.getElementById(`nav-${v}`).className = "relative flex flex-col items-center justify-center py-2 px-0.5 rounded-2xl text-gray-400 font-medium transition-all";
             });
-
             document.getElementById(`view-${viewName}`).classList.remove('hidden');
-            const activeBtn = document.getElementById(`nav-${viewName}`);
-            activeBtn.className = "relative flex flex-col items-center justify-center py-2 px-0.5 rounded-2xl text-sage-600 font-semibold transition-all";
+            document.getElementById(`nav-${viewName}`).className = "relative flex flex-col items-center justify-center py-2 px-0.5 rounded-2xl text-sage-600 font-semibold transition-all";
             if (viewName === 'account') updateAccountUI();
             window.scrollTo({ top: 0, behavior: 'smooth' });
             lucide.createIcons();
         }
 
-        // --- POWIADOMIENIA (TOAST) ---
         function showToast(message, isError = false) {
             const toast = document.getElementById('toast');
             const toastMsg = document.getElementById('toast-message');
             const toastIcon = document.getElementById('toast-icon');
-
             toastMsg.textContent = message;
             toastIcon.setAttribute('data-lucide', isError ? 'alert-circle' : 'check-circle-2');
             toastIcon.className = isError ? 'w-4 h-4 text-red-400 shrink-0' : 'w-4 h-4 text-sage-400 shrink-0';
             lucide.createIcons();
-
             toast.classList.remove('hidden');
-            setTimeout(() => toast.classList.add('hidden'), 2800);
+            setTimeout(() => toast.classList.add('hidden'), 4000);
         }
 
-        // --- ZAPYTANIA DO GEMINI API ---
         async function fetchWithRetry(url, options, maxRetries = 3) {
             let delay = 1000;
             for (let i = 0; i < maxRetries; i++) {
                 try {
-                    const response = await fetch('/api/gemini', options);
+                    const response = await fetch(url, options);
                     if (!response.ok) {
                         if (response.status === 429 && i < maxRetries - 1) {
                             await new Promise(res => setTimeout(res, delay));
                             delay *= 2;
                             continue;
                         }
-                        throw new Error(`Błąd serwera AI (${response.status})`);
+                        let detail = '';
+                        try {
+                            const errJson = await response.json();
+                            detail = errJson?.error?.message || errJson?.error || '';
+                        } catch (_) {}
+                        throw new Error(`Błąd serwera AI (${response.status})${detail ? ': ' + detail : ''}`);
                     }
                     return await response.json();
                 } catch (err) {
@@ -1317,7 +1225,6 @@ Zasady bezwzględne:
             }
         }
 
-        // Generowanie jadłospisu
         document.getElementById('planner-form').addEventListener('submit', async function(e) {
             e.preventDefault();
             savePreferences();
@@ -1382,28 +1289,24 @@ Dodaj skonsolidowaną listę zakupów pogrupowaną dokładnie na 4 kategorie:
                 console.error(err);
                 loading.classList.add('hidden');
                 document.getElementById('view-generator').classList.remove('hidden');
-                showToast("Nie udało się wygenerować planu. Spróbuj ponownie.", true);
+                showToast(err.message || "Nie udało się wygenerować planu.", true);
             } finally {
                 btn.disabled = false;
                 document.getElementById('btn-text').textContent = 'Wygeneruj jadłospis z niskim IG';
             }
         });
 
-        // --- RENDEROWANIE JADŁOSPISU ---
         function renderPlan() {
             const empty = document.getElementById('plan-empty-state');
             const wrapper = document.getElementById('plan-content-wrapper');
-
             if (!currentMealPlan || !currentMealPlan.days?.length) {
                 empty.classList.remove('hidden');
                 wrapper.classList.add('hidden');
                 return;
             }
-
             empty.classList.add('hidden');
             wrapper.classList.remove('hidden');
 
-            // Pasek wyboru dni
             const pills = document.getElementById('day-pills-container');
             pills.innerHTML = '';
             currentMealPlan.days.forEach((day, idx) => {
@@ -1413,14 +1316,10 @@ Dodaj skonsolidowaną listę zakupów pogrupowaną dokładnie na 4 kategorie:
                     ? "shrink-0 px-4 py-2 rounded-xl text-xs font-bold bg-graphite-900 text-white shadow-sm"
                     : "shrink-0 px-4 py-2 rounded-xl text-xs font-semibold bg-white text-gray-600 border border-sage-200";
                 b.textContent = `Dzień ${day.dayNumber}`;
-                b.onclick = () => {
-                    activeDayIndex = idx;
-                    renderPlan();
-                };
+                b.onclick = () => { activeDayIndex = idx; renderPlan(); };
                 pills.appendChild(b);
             });
 
-            // Wybrany dzień
             const day = currentMealPlan.days[activeDayIndex] || currentMealPlan.days[0];
             const container = document.getElementById('meals-container');
             container.innerHTML = '';
@@ -1449,7 +1348,6 @@ Dodaj skonsolidowaną listę zakupów pogrupowaną dokładnie na 4 kategorie:
             day.meals.forEach((meal, mealIdx) => {
                 const isLow = (meal.giLevel || '').toLowerCase().includes('niski');
                 const badgeCls = isLow ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200';
-
                 const card = document.createElement('article');
                 card.className = "bg-white rounded-3xl border border-sage-200/80 shadow-sm overflow-hidden";
                 card.innerHTML = `
@@ -1461,7 +1359,6 @@ Dodaj skonsolidowaną listę zakupów pogrupowaną dokładnie na 4 kategorie:
                             </div>
                             <span class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${badgeCls}">${meal.giLevel}</span>
                         </div>
-
                         <div class="flex items-center justify-between text-xs bg-gray-50 rounded-xl px-3 py-2">
                             <span class="inline-flex items-center gap-1 font-medium text-gray-600">
                                 <i data-lucide="clock" class="w-3.5 h-3.5 text-sage-600"></i> ${meal.prepTime}
@@ -1469,7 +1366,6 @@ Dodaj skonsolidowaną listę zakupów pogrupowaną dokładnie na 4 kategorie:
                             <span class="font-bold text-graphite-900">${meal.calories} kcal</span>
                             <span class="text-gray-500">B:${meal.protein} T:${meal.fat} W:${meal.carbs}</span>
                         </div>
-
                         <div>
                             <h5 class="text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">Składniki</h5>
                             <ul class="space-y-1">
@@ -1481,7 +1377,6 @@ Dodaj skonsolidowaną listę zakupów pogrupowaną dokładnie na 4 kategorie:
                                 `).join('')}
                             </ul>
                         </div>
-
                         <div class="bg-sage-50/60 rounded-2xl p-3.5 border border-sage-100">
                             <h5 class="text-[11px] font-bold uppercase tracking-wider text-sage-700 mb-1">Przygotowanie</h5>
                             <p class="text-xs sm:text-sm text-gray-700 leading-relaxed">${meal.instructions}</p>
@@ -1500,65 +1395,55 @@ Dodaj skonsolidowaną listę zakupów pogrupowaną dokładnie na 4 kategorie:
             lucide.createIcons();
         }
 
-        // Zamiana pojedynczego posiłku 1-klikiem + zapis w localStorage
         async function swapMeal(dayIdx, mealIdx) {
             const meal = currentMealPlan.days[dayIdx].meals[mealIdx];
             const btn = document.getElementById(`swap-btn-${dayIdx}-${mealIdx}`);
             btn.disabled = true;
             btn.innerHTML = `<span class="w-3.5 h-3.5 border-2 border-sage-200 border-t-sage-600 rounded-full animate-spin"></span><span>Zamieniam...</span>`;
-
             const prompt = `Zaproponuj inny posiłek typu "${meal.type}" o niskim IG zamiast "${meal.name}". Docelowo około ${meal.calories} kcal. Uwzględnij polskie produkty.`;
-
             try {
-                const payload = {
-                    contents: [{ parts: [{ text: prompt }] }],
-                    systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-                    generationConfig: {
-                        responseMimeType: "application/json",
-                        responseSchema: singleMealSchema,
-                        temperature: 0.85
-                    }
-                };
                 const result = await fetchWithRetry(apiUrl, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }],
+                        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+                        generationConfig: {
+                            responseMimeType: "application/json",
+                            responseSchema: singleMealSchema,
+                            temperature: 0.85
+                        }
+                    })
                 });
                 const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
                 if (!rawText) throw new Error("Pusta odpowiedź");
-
                 const newMeal = JSON.parse(rawText);
                 currentMealPlan.days[dayIdx].meals[mealIdx] = newMeal;
                 persistCurrentPlan();
                 renderPlan();
                 showToast(`Podmieniono na: ${newMeal.name}`);
             } catch (err) {
-                showToast("Nie udało się zamienić posiłku.", true);
+                showToast(err.message || "Nie udało się zamienić posiłku.", true);
                 btn.disabled = false;
                 btn.innerHTML = `<i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i><span>Zamień posiłek (1-klik)</span>`;
                 lucide.createIcons();
             }
         }
 
-        // --- RENDEROWANIE LISTY ZAKUPÓW ---
         function renderShoppingList() {
             const empty = document.getElementById('shop-empty-state');
             const wrapper = document.getElementById('shop-content-wrapper');
             const badge = document.getElementById('nav-shop-badge');
-
             if (!currentMealPlan || !currentMealPlan.shoppingList?.length) {
                 empty.classList.remove('hidden');
                 wrapper.classList.add('hidden');
                 badge.classList.add('hidden');
                 return;
             }
-
             empty.classList.add('hidden');
             wrapper.classList.remove('hidden');
-
             const container = document.getElementById('shopping-list-container');
             container.innerHTML = '';
-
             let total = 0;
             let checked = 0;
             const icons = {
@@ -1567,11 +1452,9 @@ Dodaj skonsolidowaną listę zakupów pogrupowaną dokładnie na 4 kategorie:
                 "Mięso/Ryby/Strączki": "beef",
                 "Produkty suche i przyprawy": "wheat"
             };
-
             currentMealPlan.shoppingList.forEach((group, gIdx) => {
                 const items = group.items || [];
                 total += items.length;
-
                 const card = document.createElement('div');
                 card.className = "bg-white rounded-3xl border border-sage-200/80 p-4 shadow-sm space-y-2.5";
                 card.innerHTML = `
@@ -1598,11 +1481,9 @@ Dodaj skonsolidowaną listę zakupów pogrupowaną dokładnie na 4 kategorie:
                 `;
                 container.appendChild(card);
             });
-
             const pct = total > 0 ? Math.round((checked / total) * 100) : 0;
             document.getElementById('shop-progress-text').textContent = `${checked} z ${total} produktów w koszyku (${pct}%)`;
             document.getElementById('shop-progress-bar').style.width = `${pct}%`;
-
             const remaining = total - checked;
             if (remaining > 0) {
                 badge.textContent = remaining;
@@ -1628,7 +1509,6 @@ Dodaj skonsolidowaną listę zakupów pogrupowaną dokładnie na 4 kategorie:
                 (g.items || []).forEach(i => text += `☐ ${i}\n`);
                 text += "\n";
             });
-
             const ta = document.createElement('textarea');
             ta.value = text.trim();
             ta.style.position = 'fixed';
@@ -1645,7 +1525,6 @@ Dodaj skonsolidowaną listę zakupów pogrupowaną dokładnie na 4 kategorie:
             }
         }
 
-        // --- ZAPISANE / HISTORIA (localStorage) ---
         function openSaveModal() {
             if (!currentMealPlan) return;
             const dateStr = new Date().toLocaleDateString('pl-PL');
@@ -1660,13 +1539,12 @@ Dodaj skonsolidowaną listę zakupów pogrupowaną dokładnie na 4 kategorie:
 
         function confirmSavePlan() {
             const name = document.getElementById('save-plan-name').value.trim() || `Plan z dnia ${new Date().toLocaleDateString('pl-PL')}`;
-            const entry = {
+            savedPlans.unshift({
                 id: Date.now(),
                 name,
                 date: new Date().toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric' }),
                 plan: JSON.parse(JSON.stringify(currentMealPlan))
-            };
-            savedPlans.unshift(entry);
+            });
             persistSavedPlans();
             renderSavedPlans();
             closeSaveModal();
@@ -1677,13 +1555,11 @@ Dodaj skonsolidowaną listę zakupów pogrupowaną dokładnie na 4 kategorie:
             const empty = document.getElementById('saved-empty-state');
             const container = document.getElementById('saved-list-container');
             document.getElementById('saved-count-label').textContent = `${savedPlans.length} ${savedPlans.length === 1 ? 'plan' : 'planów'}`;
-
             if (savedPlans.length === 0) {
                 empty.classList.remove('hidden');
                 container.innerHTML = '';
                 return;
             }
-
             empty.classList.add('hidden');
             container.innerHTML = '';
             savedPlans.forEach(item => {
@@ -1697,9 +1573,7 @@ Dodaj skonsolidowaną listę zakupów pogrupowaną dokładnie na 4 kategorie:
                         <p class="text-[11px] text-gray-500 mt-0.5">${item.date} • ${days} dni • ${meals} pos./dzień</p>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
-                        <button onclick="loadSavedPlan(${item.id})" class="px-3.5 py-2 rounded-xl bg-sage-600 text-white text-xs font-semibold active:scale-95 transition-all">
-                            Wczytaj
-                        </button>
+                        <button onclick="loadSavedPlan(${item.id})" class="px-3.5 py-2 rounded-xl bg-sage-600 text-white text-xs font-semibold active:scale-95 transition-all">Wczytaj</button>
                         <button onclick="deleteSavedPlan(${item.id})" class="p-2 rounded-xl bg-gray-100 text-gray-500 hover:bg-red-50 hover:text-red-600 active:scale-95 transition-all" title="Usuń">
                             <i data-lucide="trash-2" class="w-4 h-4"></i>
                         </button>
@@ -1731,169 +1605,130 @@ Dodaj skonsolidowaną listę zakupów pogrupowaną dokładnie na 4 kategorie:
             showToast("Usunięto zapisany plan.");
         }
     </script>
+
+    <!-- Wykrywanie przeglądarki w Messengerze / Instagramie -->
     <script>
-  (function() {
-    const ua = navigator.userAgent || navigator.vendor || window.opera;
-    const isInApp = /FBAN|FBAV|Messenger|Instagram|Line|TikTok/i.test(ua);
-    
-    if (isInApp) {
-      const banner = document.createElement('div');
-      banner.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#1e293b;color:#fff;padding:16px;text-align:center;font-family:sans-serif;font-size:14px;box-shadow:0 4px 12px rgba(0,0,0,0.3);';
-      banner.innerHTML = `
-        <strong>Otwórz w zwykłej przeglądarce!</strong><br>
-        Przeglądarka w Messengerze blokuje instalację aplikacji.<br>
-        Kliknij <b>•••</b> (lub ikonę kompasu) w rogu ekranu i wybierz <b>„Otwórz w przeglądarce / Safari”</b>.
-      `;
-      document.body.prepend(banner);
-    }
-  })();
-</script>
-    <!-- === MODUŁ: SKANER LODÓWKI (APARAT + GEMINI) === -->
-<div id="fridge-scanner-root">
-  <!-- Pływający przycisk w prawym dolnym rogu -->
-  <button
-    onclick="openFridgeModal()"
-    style="position:fixed;bottom:84px;right:18px;z-index:9990;background:linear-gradient(135deg,#059669,#10b981);color:#fff;border:none;border-radius:9999px;padding:12px 18px;font-weight:700;font-size:14px;box-shadow:0 8px 24px rgba(5,150,105,0.4);cursor:pointer;display:flex;align-items:center;gap:8px;">
-    <span>📸</span> Skanuj lodówkę
-  </button>
-
-  <!-- Okno (Modal) -->
-  <div id="fridge-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.75);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px;">
-    <div style="background:#ffffff;color:#0f172a;width:100%;max-width:440px;max-height:90vh;overflow-y:auto;border-radius:20px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.3);font-family:sans-serif;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-        <h3 style="margin:0;font-size:18px;font-weight:800;">📸 Skaner lodówki</h3>
-        <button onclick="closeFridgeModal()" style="background:#f1f5f9;border:none;border-radius:50%;width:32px;height:32px;font-size:16px;cursor:pointer;">✕</button>
-      </div>
-
-      <p style="margin:0 0 14px;font-size:13px;color:#475569;">
-        Zrób zdjęcie wnętrza lodówki lub produktów na blacie, a AI zaproponuje Ci posiłki z <strong>niskim indeksem glikemicznym (IG)</strong>.
-      </p>
-
-      <!-- Ukryty input uruchamiający aparat -->
-      <input type="file" id="fridge-camera-input" accept="image/*" capture="environment" style="display:none;" onchange="handleFridgePhoto(event)">
-
-      <div style="display:flex;gap:8px;margin-bottom:14px;">
-        <button onclick="document.getElementById('fridge-camera-input').click()" style="flex:1;background:#059669;color:#fff;border:none;border-radius:12px;padding:12px;font-weight:700;font-size:14px;cursor:pointer;">
-          📷 Zrób zdjęcie / Wybierz
-        </button>
-      </div>
-
-      <!-- Podgląd zdjęcia -->
-      <div id="fridge-preview-wrap" style="display:none;margin-bottom:14px;text-align:center;">
-        <img id="fridge-preview-img" style="max-width:100%;max-height:220px;border-radius:12px;object-fit:cover;border:1px solid #e2e8f0;" />
-        <button id="fridge-analyze-btn" onclick="analyzeFridgePhoto()" style="margin-top:10px;width:100%;background:#0f172a;color:#fff;border:none;border-radius:12px;padding:12px;font-weight:700;font-size:14px;cursor:pointer;">
-          ✨ Zaproponuj posiłki z tego zdjęcia
-        </button>
-      </div>
-
-      <!-- Status i wynik -->
-      <div id="fridge-status" style="display:none;text-align:center;padding:14px;font-size:14px;color:#059669;font-weight:600;">
-        ⏳ Analizuję składniki w lodówce...
-      </div>
-      <div id="fridge-result" style="display:none;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;font-size:14px;line-height:1.5;white-space:pre-wrap;"></div>
-    </div>
-  </div>
-</div>
-
-<script>
-  let fridgeBase64 = null;
-
-  function openFridgeModal() {
-    document.getElementById('fridge-modal').style.display = 'flex';
-  }
-
-  function closeFridgeModal() {
-    document.getElementById('fridge-modal').style.display = 'none';
-  }
-
-  // Kompresja zdjęcia w przeglądarce przed wysłaniem do Vercela
-  function handleFridgePhoto(event) {
-    const file = event.target.files[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = function(e) {
-      const img = new Image();
-      img.onload = function() {
-        const maxWidth = 1024;
-        let width = img.width;
-        let height = img.height;
-
-        if (width > maxWidth) {
-          height = Math.round((height * maxWidth) / width);
-          width = maxWidth;
+      (function() {
+        const ua = navigator.userAgent || navigator.vendor || window.opera;
+        const isInApp = /FBAN|FBAV|Messenger|Instagram|Line|TikTok/i.test(ua);
+        if (isInApp) {
+          const banner = document.createElement('div');
+          banner.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#1e293b;color:#fff;padding:16px;text-align:center;font-family:sans-serif;font-size:14px;box-shadow:0 4px 12px rgba(0,0,0,0.3);';
+          banner.innerHTML = `
+            <strong>Otwórz w zwykłej przeglądarce!</strong><br>
+            Przeglądarka w Messengerze blokuje instalację aplikacji.<br>
+            Kliknij <b>•••</b> (lub ikonę kompasu) w rogu ekranu i wybierz <b>„Otwórz w przeglądarce / Safari”</b>.
+          `;
+          document.body.prepend(banner);
         }
+      })();
+    </script>
 
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
+    <!-- === MODUŁ: SKANER LODÓWKI (APARAT + GEMINI) === -->
+    <div id="fridge-scanner-root">
+      <button
+        onclick="openFridgeModal()"
+        style="position:fixed;bottom:88px;right:18px;z-index:9990;background:linear-gradient(135deg,#059669,#10b981);color:#fff;border:none;border-radius:9999px;padding:12px 18px;font-weight:700;font-size:14px;box-shadow:0 8px 24px rgba(5,150,105,0.4);cursor:pointer;display:flex;align-items:center;gap:8px;">
+        <span>📸</span> Skanuj lodówkę
+      </button>
 
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
-        fridgeBase64 = dataUrl.split(',')[1];
+      <div id="fridge-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.75);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px;">
+        <div style="background:#ffffff;color:#0f172a;width:100%;max-width:440px;max-height:90vh;overflow-y:auto;border-radius:20px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.3);font-family:sans-serif;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+            <h3 style="margin:0;font-size:18px;font-weight:800;">📸 Skaner lodówki</h3>
+            <button onclick="closeFridgeModal()" style="background:#f1f5f9;border:none;border-radius:50%;width:32px;height:32px;font-size:16px;cursor:pointer;">✕</button>
+          </div>
+          <p style="margin:0 0 14px;font-size:13px;color:#475569;">
+            Zrób zdjęcie wnętrza lodówki lub produktów na blacie, a AI zaproponuje Ci posiłki z <strong>niskim indeksem glikemicznym (IG)</strong>.
+          </p>
+          <input type="file" id="fridge-camera-input" accept="image/*" capture="environment" style="display:none;" onchange="handleFridgePhoto(event)">
+          <div style="display:flex;gap:8px;margin-bottom:14px;">
+            <button onclick="document.getElementById('fridge-camera-input').click()" style="flex:1;background:#059669;color:#fff;border:none;border-radius:12px;padding:12px;font-weight:700;font-size:14px;cursor:pointer;">
+              📷 Zrób zdjęcie / Wybierz
+            </button>
+          </div>
+          <div id="fridge-preview-wrap" style="display:none;margin-bottom:14px;text-align:center;">
+            <img id="fridge-preview-img" style="max-width:100%;max-height:220px;border-radius:12px;object-fit:cover;border:1px solid #e2e8f0;" />
+            <button id="fridge-analyze-btn" onclick="analyzeFridgePhoto()" style="margin-top:10px;width:100%;background:#0f172a;color:#fff;border:none;border-radius:12px;padding:12px;font-weight:700;font-size:14px;cursor:pointer;">
+              ✨ Zaproponuj posiłki z tego zdjęcia
+            </button>
+          </div>
+          <div id="fridge-status" style="display:none;text-align:center;padding:14px;font-size:14px;color:#059669;font-weight:600;">
+            ⏳ Analizuję składniki w lodówce...
+          </div>
+          <div id="fridge-result" style="display:none;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;font-size:14px;line-height:1.5;white-space:pre-wrap;"></div>
+        </div>
+      </div>
+    </div>
 
-        document.getElementById('fridge-preview-img').src = dataUrl;
-        document.getElementById('fridge-preview-wrap').style.display = 'block';
-        document.getElementById('fridge-result').style.display = 'none';
-      };
-      img.src = e.target.result;
-    };
-    reader.readAsDataURL(file);
-  }
+    <script>
+      let fridgeBase64 = null;
+      function openFridgeModal() { document.getElementById('fridge-modal').style.display = 'flex'; }
+      function closeFridgeModal() { document.getElementById('fridge-modal').style.display = 'none'; }
 
-  async function analyzeFridgePhoto() {
-    if (!fridgeBase64) return;
-
-    const btn = document.getElementById('fridge-analyze-btn');
-    const status = document.getElementById('fridge-status');
-    const result = document.getElementById('fridge-result');
-
-    btn.disabled = true;
-    status.style.display = 'block';
-    result.style.display = 'none';
-
-    try {
-      const response = await fetch('/api/gemini', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                {
-                  text: 'Jesteś dietetykiem specjalizującym się w insulinooporności i diecie o niskim indeksie glikemicznym (IG). Przeanalizuj zdjęcie lodówki/produktów. Najpierw wypisz krótką listę rozpoznanych produktów, a następnie zaproponuj 3 konkretne, szybkie posiłki z niskim IG, które można z nich zrobić (wypisz nazwę, krótkie przygotowanie i szacowany ładunek glikemiczny: niski/średni). Odpowiadaj po polsku, zwięźle i czytelnie.'
-                },
-                {
-                  inlineData: {
-                    mimeType: 'image/jpeg',
-                    data: fridgeBase64
-                  }
-                }
-              ]
+      function handleFridgePhoto(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          const img = new Image();
+          img.onload = function() {
+            const maxWidth = 1024;
+            let width = img.width;
+            let height = img.height;
+            if (width > maxWidth) {
+              height = Math.round((height * maxWidth) / width);
+              width = maxWidth;
             }
-          ]
-        })
-      });
-
-      const data = await response.json();
-      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-
-      if (!text) {
-        throw new Error(data?.error?.message || 'Brak odpowiedzi z serwera.');
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+            fridgeBase64 = dataUrl.split(',')[1];
+            document.getElementById('fridge-preview-img').src = dataUrl;
+            document.getElementById('fridge-preview-wrap').style.display = 'block';
+            document.getElementById('fridge-result').style.display = 'none';
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
       }
 
-      result.textContent = text;
-      result.style.display = 'block';
-    } catch (err) {
-      result.textContent = '❌ Błąd podczas analizy zdjęcia: ' + err.message;
-      result.style.display = 'block';
-    } finally {
-      status.style.display = 'none';
-      btn.disabled = false;
-    }
-  }
-</script>
-<!-- === KONIEC MODUŁU SKANERA LODÓWKI === -->
+      async function analyzeFridgePhoto() {
+        if (!fridgeBase64) return;
+        const btn = document.getElementById('fridge-analyze-btn');
+        const status = document.getElementById('fridge-status');
+        const result = document.getElementById('fridge-result');
+        btn.disabled = true;
+        status.style.display = 'block';
+        result.style.display = 'none';
+        try {
+          const response = await fetch('/api/gemini', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{
+                parts: [
+                  { text: 'Jesteś dietetykiem specjalizującym się w insulinooporności i diecie o niskim indeksie glikemicznym (IG). Przeanalizuj zdjęcie lodówki/produktów. Najpierw wypisz krótką listę rozpoznanych produktów, a następnie zaproponuj 3 konkretne, szybkie posiłki z niskim IG, które można z nich zrobić (wypisz nazwę, krótkie przygotowanie i szacowany ładunek glikemiczny: niski/średni). Odpowiadaj po polsku, zwięźle i czytelnie.' },
+                  { inlineData: { mimeType: 'image/jpeg', data: fridgeBase64 } }
+                ]
+              }]
+            })
+          });
+          const data = await response.json();
+          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!text) throw new Error(data?.error?.message || 'Brak odpowiedzi z serwera.');
+          result.textContent = text;
+          result.style.display = 'block';
+        } catch (err) {
+          result.textContent = '❌ Błąd podczas analizy zdjęcia: ' + err.message;
+          result.style.display = 'block';
+        } finally {
+          status.style.display = 'none';
+          btn.disabled = false;
+        }
+      }
+    </script>
 </body>
 </html>
