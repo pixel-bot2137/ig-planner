@@ -1,26 +1,36 @@
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    return res.status(500).json({ error: 'Brak klucza GEMINI_API_KEY na serwerze Vercel.' });
+    return res.status(503).json({ error: 'Brak klucza GEMINI_API_KEY na serwerze Vercel.' });
+  }
+
+  if (!req.body || typeof req.body !== 'object' || !Array.isArray(req.body.contents) || req.body.contents.length === 0) {
+    return res.status(400).json({ error: 'Nieprawidłowe dane żądania.' });
   }
 
   try {
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
         body: JSON.stringify(req.body),
-      }
+      },
     );
 
-    const data = await response.json();
-    return res.status(response.status).json(data);
-  } catch (error) {
-    return res.status(500).json({ error: 'Błąd połączenia z Gemini API.' });
+    const responseBody = await response.text();
+    res.status(response.status);
+    res.setHeader('Content-Type', response.headers.get('content-type') || 'application/json');
+    return res.send(responseBody);
+  } catch {
+    return res.status(502).json({ error: 'Błąd połączenia z Gemini API.' });
   }
 }
