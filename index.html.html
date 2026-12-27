@@ -1731,5 +1731,22 @@ Dodaj skonsolidowaną listę zakupów pogrupowaną dokładnie na 4 kategorie:
             showToast("Usunięto zapisany plan.");
         }
     </script>
+    <script>
+  (function() {
+    const ua = navigator.userAgent || navigator.vendor || window.opera;
+    const isInApp = /FBAN|FBAV|Messenger|Instagram|Line|TikTok/i.test(ua);
+    
+    if (isInApp) {
+      const banner = document.createElement('div');
+      banner.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#1e293b;color:#fff;padding:16px;text-align:center;font-family:sans-serif;font-size:14px;box-shadow:0 4px 12px rgba(0,0,0,0.3);';
+      banner.innerHTML = `
+        <strong>Otwórz w zwykłej przeglądarce!</strong><br>
+        Przeglądarka w Messengerze blokuje instalację aplikacji.<br>
+        Kliknij <b>•••</b> (lub ikonę kompasu) w rogu ekranu i wybierz <b>„Otwórz w przeglądarce / Safari”</b>.
+      `;
+      document.body.prepend(banner);
+    }
+  })();
+</script>
 </body>
 </html>
