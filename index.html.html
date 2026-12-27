@@ -1748,5 +1748,152 @@ Dodaj skonsolidowaną listę zakupów pogrupowaną dokładnie na 4 kategorie:
     }
   })();
 </script>
+    <!-- === MODUŁ: SKANER LODÓWKI (APARAT + GEMINI) === -->
+<div id="fridge-scanner-root">
+  <!-- Pływający przycisk w prawym dolnym rogu -->
+  <button
+    onclick="openFridgeModal()"
+    style="position:fixed;bottom:84px;right:18px;z-index:9990;background:linear-gradient(135deg,#059669,#10b981);color:#fff;border:none;border-radius:9999px;padding:12px 18px;font-weight:700;font-size:14px;box-shadow:0 8px 24px rgba(5,150,105,0.4);cursor:pointer;display:flex;align-items:center;gap:8px;">
+    <span>📸</span> Skanuj lodówkę
+  </button>
+
+  <!-- Okno (Modal) -->
+  <div id="fridge-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.75);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px;">
+    <div style="background:#ffffff;color:#0f172a;width:100%;max-width:440px;max-height:90vh;overflow-y:auto;border-radius:20px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.3);font-family:sans-serif;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h3 style="margin:0;font-size:18px;font-weight:800;">📸 Skaner lodówki</h3>
+        <button onclick="closeFridgeModal()" style="background:#f1f5f9;border:none;border-radius:50%;width:32px;height:32px;font-size:16px;cursor:pointer;">✕</button>
+      </div>
+
+      <p style="margin:0 0 14px;font-size:13px;color:#475569;">
+        Zrób zdjęcie wnętrza lodówki lub produktów na blacie, a AI zaproponuje Ci posiłki z <strong>niskim indeksem glikemicznym (IG)</strong>.
+      </p>
+
+      <!-- Ukryty input uruchamiający aparat -->
+      <input type="file" id="fridge-camera-input" accept="image/*" capture="environment" style="display:none;" onchange="handleFridgePhoto(event)">
+
+      <div style="display:flex;gap:8px;margin-bottom:14px;">
+        <button onclick="document.getElementById('fridge-camera-input').click()" style="flex:1;background:#059669;color:#fff;border:none;border-radius:12px;padding:12px;font-weight:700;font-size:14px;cursor:pointer;">
+          📷 Zrób zdjęcie / Wybierz
+        </button>
+      </div>
+
+      <!-- Podgląd zdjęcia -->
+      <div id="fridge-preview-wrap" style="display:none;margin-bottom:14px;text-align:center;">
+        <img id="fridge-preview-img" style="max-width:100%;max-height:220px;border-radius:12px;object-fit:cover;border:1px solid #e2e8f0;" />
+        <button id="fridge-analyze-btn" onclick="analyzeFridgePhoto()" style="margin-top:10px;width:100%;background:#0f172a;color:#fff;border:none;border-radius:12px;padding:12px;font-weight:700;font-size:14px;cursor:pointer;">
+          ✨ Zaproponuj posiłki z tego zdjęcia
+        </button>
+      </div>
+
+      <!-- Status i wynik -->
+      <div id="fridge-status" style="display:none;text-align:center;padding:14px;font-size:14px;color:#059669;font-weight:600;">
+        ⏳ Analizuję składniki w lodówce...
+      </div>
+      <div id="fridge-result" style="display:none;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;font-size:14px;line-height:1.5;white-space:pre-wrap;"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let fridgeBase64 = null;
+
+  function openFridgeModal() {
+    document.getElementById('fridge-modal').style.display = 'flex';
+  }
+
+  function closeFridgeModal() {
+    document.getElementById('fridge-modal').style.display = 'none';
+  }
+
+  // Kompresja zdjęcia w przeglądarce przed wysłaniem do Vercela
+  function handleFridgePhoto(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const img = new Image();
+      img.onload = function() {
+        const maxWidth = 1024;
+        let width = img.width;
+        let height = img.height;
+
+        if (width > maxWidth) {
+          height = Math.round((height * maxWidth) / width);
+          width = maxWidth;
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+        fridgeBase64 = dataUrl.split(',')[1];
+
+        document.getElementById('fridge-preview-img').src = dataUrl;
+        document.getElementById('fridge-preview-wrap').style.display = 'block';
+        document.getElementById('fridge-result').style.display = 'none';
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function analyzeFridgePhoto() {
+    if (!fridgeBase64) return;
+
+    const btn = document.getElementById('fridge-analyze-btn');
+    const status = document.getElementById('fridge-status');
+    const result = document.getElementById('fridge-result');
+
+    btn.disabled = true;
+    status.style.display = 'block';
+    result.style.display = 'none';
+
+    try {
+      const response = await fetch('/api/gemini', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                {
+                  text: 'Jesteś dietetykiem specjalizującym się w insulinooporności i diecie o niskim indeksie glikemicznym (IG). Przeanalizuj zdjęcie lodówki/produktów. Najpierw wypisz krótką listę rozpoznanych produktów, a następnie zaproponuj 3 konkretne, szybkie posiłki z niskim IG, które można z nich zrobić (wypisz nazwę, krótkie przygotowanie i szacowany ładunek glikemiczny: niski/średni). Odpowiadaj po polsku, zwięźle i czytelnie.'
+                },
+                {
+                  inlineData: {
+                    mimeType: 'image/jpeg',
+                    data: fridgeBase64
+                  }
+                }
+              ]
+            }
+          ]
+        })
+      });
+
+      const data = await response.json();
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+
+      if (!text) {
+        throw new Error(data?.error?.message || 'Brak odpowiedzi z serwera.');
+      }
+
+      result.textContent = text;
+      result.style.display = 'block';
+    } catch (err) {
+      result.textContent = '❌ Błąd podczas analizy zdjęcia: ' + err.message;
+      result.style.display = 'block';
+    } finally {
+      status.style.display = 'none';
+      btn.disabled = false;
+    }
+  }
+</script>
+<!-- === KONIEC MODUŁU SKANERA LODÓWKI === -->
 </body>
 </html>
