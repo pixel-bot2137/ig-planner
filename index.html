@@ -1624,111 +1624,306 @@ Dodaj skonsolidowaną listę zakupów pogrupowaną dokładnie na 4 kategorie:
       })();
     </script>
 
-    <!-- === MODUŁ: SKANER LODÓWKI (APARAT + GEMINI) === -->
-    <div id="fridge-scanner-root">
-      <button
-        onclick="openFridgeModal()"
-        style="position:fixed;bottom:88px;right:18px;z-index:9990;background:linear-gradient(135deg,#059669,#10b981);color:#fff;border:none;border-radius:9999px;padding:12px 18px;font-weight:700;font-size:14px;box-shadow:0 8px 24px rgba(5,150,105,0.4);cursor:pointer;display:flex;align-items:center;gap:8px;">
-        <span>📸</span> Skanuj lodówkę
+  <!-- === PAKIET 3 NOWYCH FUNKCJI: SKANER + ZAMIENNIK IG + LEPSZA LISTA ZAKUPÓW === -->
+<div id="ig-enhancements-root">
+  <!-- Pływające przyciski w prawym dolnym rogu -->
+  <div style="position:fixed;bottom:84px;right:16px;z-index:9980;display:flex;flex-direction:column;gap:8px;align-items:flex-end;">
+    <button onclick="openSwapCalcModal()"
+      style="background:#ffffff;color:#0f172a;border:1px solid #cbd5e1;border-radius:9999px;padding:10px 14px;font-weight:700;font-size:13px;box-shadow:0 6px 18px rgba(15,23,42,0.14);cursor:pointer;display:flex;align-items:center;gap:6px;">
+      <span>🔄</span> Zamiennik IG
+    </button>
+    <button onclick="openFridgeModal()"
+      style="background:linear-gradient(135deg,#059669,#10b981);color:#fff;border:none;border-radius:9999px;padding:12px 16px;font-weight:700;font-size:14px;box-shadow:0 8px 24px rgba(5,150,105,0.4);cursor:pointer;display:flex;align-items:center;gap:8px;">
+      <span>📸</span> Skanuj lodówkę
+    </button>
+  </div>
+
+  <!-- 1. MODAL: SKANER LODÓWKI (Z KAFELKAMI + WYSYŁKĄ DO GENERATORA) -->
+  <div id="fridge-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.75);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px;">
+    <div style="background:#ffffff;color:#0f172a;width:100%;max-width:460px;max-height:90vh;overflow-y:auto;border-radius:22px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.3);font-family:sans-serif;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h3 style="margin:0;font-size:18px;font-weight:800;">📸 Skaner lodówki</h3>
+        <button onclick="closeFridgeModal()" style="background:#f1f5f9;border:none;border-radius:50%;width:32px;height:32px;font-size:16px;cursor:pointer;">✕</button>
+      </div>
+      <p style="margin:0 0 12px;font-size:13px;color:#475569;">
+        Zrób zdjęcie produktów, a AI rozpozna składniki, zaproponuje posiłki z <strong>niskim IG</strong> i pozwoli wrzucić je prosto do generatora.
+      </p>
+
+      <input type="file" id="fridge-camera-input" accept="image/*" capture="environment" style="display:none;" onchange="handleFridgePhoto(event)">
+      <button onclick="document.getElementById('fridge-camera-input').click()"
+        style="width:100%;background:#059669;color:#fff;border:none;border-radius:12px;padding:12px;font-weight:700;font-size:14px;cursor:pointer;margin-bottom:12px;">
+        📷 Zrób zdjęcie / Wybierz z galerii
       </button>
 
-      <div id="fridge-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.75);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px;">
-        <div style="background:#ffffff;color:#0f172a;width:100%;max-width:440px;max-height:90vh;overflow-y:auto;border-radius:20px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.3);font-family:sans-serif;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-            <h3 style="margin:0;font-size:18px;font-weight:800;">📸 Skaner lodówki</h3>
-            <button onclick="closeFridgeModal()" style="background:#f1f5f9;border:none;border-radius:50%;width:32px;height:32px;font-size:16px;cursor:pointer;">✕</button>
-          </div>
-          <p style="margin:0 0 14px;font-size:13px;color:#475569;">
-            Zrób zdjęcie wnętrza lodówki lub produktów na blacie, a AI zaproponuje Ci posiłki z <strong>niskim indeksem glikemicznym (IG)</strong>.
-          </p>
-          <input type="file" id="fridge-camera-input" accept="image/*" capture="environment" style="display:none;" onchange="handleFridgePhoto(event)">
-          <div style="display:flex;gap:8px;margin-bottom:14px;">
-            <button onclick="document.getElementById('fridge-camera-input').click()" style="flex:1;background:#059669;color:#fff;border:none;border-radius:12px;padding:12px;font-weight:700;font-size:14px;cursor:pointer;">
-              📷 Zrób zdjęcie / Wybierz
-            </button>
-          </div>
-          <div id="fridge-preview-wrap" style="display:none;margin-bottom:14px;text-align:center;">
-            <img id="fridge-preview-img" style="max-width:100%;max-height:220px;border-radius:12px;object-fit:cover;border:1px solid #e2e8f0;" />
-            <button id="fridge-analyze-btn" onclick="analyzeFridgePhoto()" style="margin-top:10px;width:100%;background:#0f172a;color:#fff;border:none;border-radius:12px;padding:12px;font-weight:700;font-size:14px;cursor:pointer;">
-              ✨ Zaproponuj posiłki z tego zdjęcia
-            </button>
-          </div>
-          <div id="fridge-status" style="display:none;text-align:center;padding:14px;font-size:14px;color:#059669;font-weight:600;">
-            ⏳ Analizuję składniki w lodówce...
-          </div>
-          <div id="fridge-result" style="display:none;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;font-size:14px;line-height:1.5;white-space:pre-wrap;"></div>
+      <div id="fridge-preview-wrap" style="display:none;margin-bottom:12px;text-align:center;">
+        <img id="fridge-preview-img" style="max-width:100%;max-height:200px;border-radius:12px;object-fit:cover;border:1px solid #e2e8f0;" />
+        <button id="fridge-analyze-btn" onclick="analyzeFridgePhoto()"
+          style="margin-top:10px;width:100%;background:#0f172a;color:#fff;border:none;border-radius:12px;padding:12px;font-weight:700;font-size:14px;cursor:pointer;">
+          ✨ Analizuj składniki i zaproponuj posiłki
+        </button>
+      </div>
+
+      <div id="fridge-status" style="display:none;text-align:center;padding:14px;font-size:14px;color:#059669;font-weight:600;">
+        ⏳ Analizuję zdjęcie i dobieram posiłki...
+      </div>
+
+      <div id="fridge-result-wrap" style="display:none;margin-top:10px;">
+        <div id="fridge-detected-box" style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:14px;padding:12px;margin-bottom:12px;">
+          <div style="font-size:11px;font-weight:800;text-transform:uppercase;color:#166534;margin-bottom:6px;">Rozpoznane produkty</div>
+          <div id="fridge-detected-list" style="font-size:13px;color:#14532d;margin-bottom:10px;line-height:1.4;"></div>
+          <button onclick="sendFridgeToGenerator()"
+            style="width:100%;background:#16a34a;color:#fff;border:none;border-radius:10px;padding:10px;font-weight:700;font-size:13px;cursor:pointer;">
+            🚀 Użyj tych składników w generatorze
+          </button>
         </div>
+        <div id="fridge-meals-cards" style="display:flex;flex-direction:column;gap:10px;"></div>
       </div>
     </div>
+  </div>
 
-    <script>
-      let fridgeBase64 = null;
-      function openFridgeModal() { document.getElementById('fridge-modal').style.display = 'flex'; }
-      function closeFridgeModal() { document.getElementById('fridge-modal').style.display = 'none'; }
+  <!-- 2. MODAL: KALKULATOR „CO MOGĘ ZJEŚĆ ZAMIAST…?” -->
+  <div id="swap-calc-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.75);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px;">
+    <div style="background:#ffffff;color:#0f172a;width:100%;max-width:440px;max-height:90vh;overflow-y:auto;border-radius:22px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.3);font-family:sans-serif;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h3 style="margin:0;font-size:18px;font-weight:800;">🔄 Co zjeść zamiast…?</h3>
+        <button onclick="closeSwapCalcModal()" style="background:#f1f5f9;border:none;border-radius:50%;width:32px;height:32px;font-size:16px;cursor:pointer;">✕</button>
+      </div>
+      <p style="margin:0 0 12px;font-size:13px;color:#475569;">
+        Wpisz produkt lub przekąskę, a sprawdzisz jego <strong>IG</strong>, sposób na zbicie skoku cukru i <strong>3 lepsze zamienniki</strong>.
+      </p>
+      <div style="display:flex;gap:8px;margin-bottom:12px;">
+        <input id="swap-calc-input" type="text" placeholder="np. banan, makaron biały, baton..."
+          onkeydown="if(event.key==='Enter') runSwapCalc()"
+          style="flex:1;border:1px solid #cbd5e1;border-radius:12px;padding:10px 12px;font-size:14px;outline:none;">
+        <button id="swap-calc-btn" onclick="runSwapCalc()"
+          style="background:#059669;color:#fff;border:none;border-radius:12px;padding:10px 14px;font-weight:700;font-size:14px;cursor:pointer;">
+          Sprawdź
+        </button>
+      </div>
+      <div id="swap-calc-status" style="display:none;text-align:center;padding:12px;font-size:13px;color:#059669;font-weight:600;">
+        ⏳ Sprawdzam IG i dobieram zamienniki...
+      </div>
+      <div id="swap-calc-result" style="display:none;background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:14px;font-size:13.5px;line-height:1.5;white-space:pre-wrap;"></div>
+    </div>
+  </div>
+</div>
 
-      function handleFridgePhoto(event) {
-        const file = event.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = function(e) {
-          const img = new Image();
-          img.onload = function() {
-            const maxWidth = 1024;
-            let width = img.width;
-            let height = img.height;
-            if (width > maxWidth) {
-              height = Math.round((height * maxWidth) / width);
-              width = maxWidth;
-            }
-            const canvas = document.createElement('canvas');
-            canvas.width = width;
-            canvas.height = height;
-            canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-            const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
-            fridgeBase64 = dataUrl.split(',')[1];
-            document.getElementById('fridge-preview-img').src = dataUrl;
-            document.getElementById('fridge-preview-wrap').style.display = 'block';
-            document.getElementById('fridge-result').style.display = 'none';
-          };
-          img.src = e.target.result;
-        };
-        reader.readAsDataURL(file);
-      }
+<script>
+  // ===== 1. SKANER LODÓWKI =====
+  let fridgeBase64 = null;
+  let lastDetectedIngredients = [];
 
-      async function analyzeFridgePhoto() {
-        if (!fridgeBase64) return;
-        const btn = document.getElementById('fridge-analyze-btn');
-        const status = document.getElementById('fridge-status');
-        const result = document.getElementById('fridge-result');
-        btn.disabled = true;
-        status.style.display = 'block';
-        result.style.display = 'none';
-        try {
-          const response = await fetch('/api/gemini', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{
-                parts: [
-                  { text: 'Jesteś dietetykiem specjalizującym się w insulinooporności i diecie o niskim indeksie glikemicznym (IG). Przeanalizuj zdjęcie lodówki/produktów. Najpierw wypisz krótką listę rozpoznanych produktów, a następnie zaproponuj 3 konkretne, szybkie posiłki z niskim IG, które można z nich zrobić (wypisz nazwę, krótkie przygotowanie i szacowany ładunek glikemiczny: niski/średni). Odpowiadaj po polsku, zwięźle i czytelnie.' },
-                  { inlineData: { mimeType: 'image/jpeg', data: fridgeBase64 } }
-                ]
-              }]
-            })
-          });
-          const data = await response.json();
-          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (!text) throw new Error(data?.error?.message || 'Brak odpowiedzi z serwera.');
-          result.textContent = text;
-          result.style.display = 'block';
-        } catch (err) {
-          result.textContent = '❌ Błąd podczas analizy zdjęcia: ' + err.message;
-          result.style.display = 'block';
-        } finally {
-          status.style.display = 'none';
-          btn.disabled = false;
-        }
-      }
-    </script>
+  function openFridgeModal() { document.getElementById('fridge-modal').style.display = 'flex'; }
+  function closeFridgeModal() { document.getElementById('fridge-modal').style.display = 'none'; }
+
+  function handleFridgePhoto(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const img = new Image();
+      img.onload = function() {
+        const maxWidth = 1024;
+        let width = img.width, height = img.height;
+        if (width > maxWidth) { height = Math.round((height * maxWidth) / width); width = maxWidth; }
+        const canvas = document.createElement('canvas');
+        canvas.width = width; canvas.height = height;
+        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+        fridgeBase64 = dataUrl.split(',')[1];
+        document.getElementById('fridge-preview-img').src = dataUrl;
+        document.getElementById('fridge-preview-wrap').style.display = 'block';
+        document.getElementById('fridge-result-wrap').style.display = 'none';
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function analyzeFridgePhoto() {
+    if (!fridgeBase64) return;
+    const btn = document.getElementById('fridge-analyze-btn');
+    const status = document.getElementById('fridge-status');
+    const resultWrap = document.getElementById('fridge-result-wrap');
+    const detectedListEl = document.getElementById('fridge-detected-list');
+    const cardsEl = document.getElementById('fridge-meals-cards');
+
+    btn.disabled = true;
+    status.style.display = 'block';
+    resultWrap.style.display = 'none';
+
+    try {
+      const response = await fetch('/api/gemini', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              { text: 'Przeanalizuj zdjęcie lodówki/produktów pod kątem diety o niskim indeksie glikemicznym (IG). Zwróć WYŁĄCZNIE poprawny JSON w formacie: {"products":["produkt1","produkt2"],"meals":[{"name":"Nazwa","gi":"Niski IG","time":"15 min","desc":"Krótki opis przygotowania"}]} (dokładnie 3 szybkie posiłki po polsku).' },
+              { inlineData: { mimeType: 'image/jpeg', data: fridgeBase64 } }
+            ]
+          }],
+          generationConfig: { responseMimeType: 'application/json', temperature: 0.5 }
+        })
+      });
+      const data = await response.json();
+      const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!raw) throw new Error(data?.error?.message || 'Brak odpowiedzi z serwera.');
+
+      const parsed = JSON.parse(raw);
+      lastDetectedIngredients = Array.isArray(parsed.products) ? parsed.products : [];
+      detectedListEl.textContent = lastDetectedIngredients.length ? lastDetectedIngredients.join(', ') : 'Nie rozpoznano konkretnych produktów.';
+
+      cardsEl.innerHTML = (parsed.meals || []).map(m => `
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:4px;">
+            <strong style="font-size:14px;color:#0f172a;">${m.name || 'Posiłek'}</strong>
+            <span style="background:#dcfce7;color:#166534;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap;">${m.gi || 'Niski IG'}</span>
+          </div>
+          <div style="font-size:11px;color:#64748b;margin-bottom:4px;">⏱ ${m.time || '15-20 min'}</div>
+          <div style="font-size:13px;color:#334155;line-height:1.4;">${m.desc || ''}</div>
+        </div>
+      `).join('');
+
+      resultWrap.style.display = 'block';
+    } catch (err) {
+      detectedListEl.textContent = '❌ Błąd: ' + err.message;
+      cardsEl.innerHTML = '';
+      resultWrap.style.display = 'block';
+    } finally {
+      status.style.display = 'none';
+      btn.disabled = false;
+    }
+  }
+
+  function sendFridgeToGenerator() {
+    if (!lastDetectedIngredients.length) return;
+    const notes = document.getElementById('fridgeNotes');
+    if (notes) {
+      notes.value = lastDetectedIngredients.join(', ');
+      if (typeof savePreferences === 'function') savePreferences();
+    }
+    closeFridgeModal();
+    if (typeof switchView === 'function') switchView('generator');
+    if (typeof showToast === 'function') showToast('Wpisano składniki z lodówki do generatora!');
+  }
+
+  // ===== 2. KALKULATOR „CO ZJEŚĆ ZAMIAST…?” =====
+  function openSwapCalcModal() { document.getElementById('swap-calc-modal').style.display = 'flex'; }
+  function closeSwapCalcModal() { document.getElementById('swap-calc-modal').style.display = 'none'; }
+
+  async function runSwapCalc() {
+    const input = document.getElementById('swap-calc-input');
+    const product = input.value.trim();
+    if (!product) return;
+    const btn = document.getElementById('swap-calc-btn');
+    const status = document.getElementById('swap-calc-status');
+    const result = document.getElementById('swap-calc-result');
+
+    btn.disabled = true; status.style.display = 'block'; result.style.display = 'none';
+    try {
+      const response = await fetch('/api/gemini', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{
+            parts: [{
+              text: `Jesteś polskim dietetykiem klinicznym (insulinooporność). Użytkownik pyta o produkt: "${product}". Odpowiedz krótko i konkretnie po polsku:\n1. Poziom IG (niski/średni/wysoki).\n2. Jak „zbić” skok cukru, jeśli jednak chce to zjeść (1 zdanie).\n3. 3 lepsze zamienniki z niskim IG dostępne w polskich sklepach.`
+            }]
+          }]
+        })
+      });
+      const data = await response.json();
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) throw new Error(data?.error?.message || 'Brak odpowiedzi z serwera.');
+      result.textContent = text;
+      result.style.display = 'block';
+    } catch (err) {
+      result.textContent = '❌ Błąd: ' + err.message;
+      result.style.display = 'block';
+    } finally {
+      status.style.display = 'none'; btn.disabled = false;
+    }
+  }
+
+  // ===== 3. LEPSZA LISTA ZAKUPÓW (WŁASNE PRODUKTY, WYCZYŚĆ KUPIONE, UDOSTĘPNIJ) =====
+  (function enhanceShoppingList() {
+    const wrapper = document.getElementById('shop-content-wrapper');
+    if (!wrapper || document.getElementById('shop-tools-bar')) return;
+
+    const bar = document.createElement('div');
+    bar.id = 'shop-tools-bar';
+    bar.style.cssText = 'background:#ffffff;border:1px solid #cedfd5;border-radius:20px;padding:12px;display:flex;flex-direction:column;gap:8px;box-shadow:0 1px 3px rgba(0,0,0,0.04);';
+    bar.innerHTML = `
+      <div style="display:flex;gap:8px;">
+        <input id="custom-shop-input" type="text" placeholder="Dodaj własny produkt (np. kawa, ręcznik)..."
+          onkeydown="if(event.key==='Enter') addCustomShopItem()"
+          style="flex:1;border:1px solid #cbd5e1;border-radius:12px;padding:8px 12px;font-size:13px;outline:none;">
+        <button onclick="addCustomShopItem()"
+          style="background:#4b6c5b;color:#fff;border:none;border-radius:12px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;">
+          + Dodaj
+        </button>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button onclick="clearCheckedShopItems()"
+          style="flex:1;background:#f4f7f5;color:#33463d;border:1px solid #cedfd5;border-radius:10px;padding:8px;font-size:12px;font-weight:600;cursor:pointer;">
+          🧹 Wyczyść kupione
+        </button>
+        <button onclick="shareShoppingListNative()"
+          style="flex:1;background:#0f172a;color:#fff;border:none;border-radius:10px;padding:8px;font-size:12px;font-weight:600;cursor:pointer;">
+          📲 Udostępnij (WhatsApp/SMS)
+        </button>
+      </div>
+    `;
+    wrapper.prepend(bar);
+  })();
+
+  function addCustomShopItem() {
+    const input = document.getElementById('custom-shop-input');
+    const val = input.value.trim();
+    if (!val) return;
+    if (!currentMealPlan) currentMealPlan = { days: [], shoppingList: [] };
+    if (!Array.isArray(currentMealPlan.shoppingList)) currentMealPlan.shoppingList = [];
+    let group = currentMealPlan.shoppingList.find(g => g.category === 'Inne / Własne');
+    if (!group) {
+      group = { category: 'Inne / Własne', items: [] };
+      currentMealPlan.shoppingList.push(group);
+    }
+    group.items.push(val);
+    input.value = '';
+    if (typeof persistCurrentPlan === 'function') persistCurrentPlan();
+    if (typeof renderShoppingList === 'function') renderShoppingList();
+    if (typeof showToast === 'function') showToast('Dodano: ' + val);
+  }
+
+  function clearCheckedShopItems() {
+    if (!currentMealPlan?.shoppingList || !checkedShoppingItems.size) return;
+    currentMealPlan.shoppingList = currentMealPlan.shoppingList.map((group, gIdx) => ({
+      category: group.category,
+      items: (group.items || []).filter((_, iIdx) => !checkedShoppingItems.has(`${gIdx}-${iIdx}`))
+    })).filter(g => g.items.length > 0);
+    checkedShoppingItems.clear();
+    if (typeof persistCurrentPlan === 'function') persistCurrentPlan();
+    if (typeof persistCheckedItems === 'function') persistCheckedItems();
+    if (typeof renderShoppingList === 'function') renderShoppingList();
+    if (typeof showToast === 'function') showToast('Usunięto odhaczone produkty!');
+  }
+
+  async function shareShoppingListNative() {
+    if (!currentMealPlan?.shoppingList?.length) return;
+    let text = '🛒 Lista zakupów – IG Planer\n\n';
+    currentMealPlan.shoppingList.forEach(g => {
+      text += `${g.category}:\n`;
+      (g.items || []).forEach(i => text += `☐ ${i}\n`);
+      text += '\n';
+    });
+    if (navigator.share) {
+      try { await navigator.share({ title: 'Lista zakupów – IG Planer', text: text.trim() }); } catch (_) {}
+    } else if (typeof copyShoppingList === 'function') {
+      copyShoppingList();
+    }
+  }
+</script>
+<!-- === KONIEC PAKIETU === -->
 </body>
 </html>
