@@ -1299,7 +1299,7 @@ Zasady bezwzględne:
             let delay = 1000;
             for (let i = 0; i < maxRetries; i++) {
                 try {
-                    const response = await fetch(url, options);
+                    const response = await fetch('/api/gemini', options);
                     if (!response.ok) {
                         if (response.status === 429 && i < maxRetries - 1) {
                             await new Promise(res => setTimeout(res, delay));
