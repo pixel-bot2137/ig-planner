@@ -74,6 +74,27 @@
         }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    
+        @media (max-width: 639px) {
+            #auth-modal > div:first-child {
+                padding: 1rem !important;
+            }
+            #auth-modal > div:first-child > * + * {
+                margin-top: 0.875rem !important;
+            }
+            #auth-modal svg,
+            nav.fixed.bottom-0 svg {
+                width: 1.5rem !important;
+                height: 1.5rem !important;
+            }
+            nav.fixed.bottom-0 button > span {
+                font-size: 11px !important;
+            }
+            #ig-enhancement-actions button > span:first-child {
+                font-size: 20px;
+                line-height: 1;
+            }
+        }
     </style>
 </head>
 <body class="min-h-screen flex flex-col font-sans antialiased selection:bg-sage-200 selection:text-graphite-900">
