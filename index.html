@@ -648,29 +648,30 @@
 
     <!-- Moduł Firebase (Auth + Cloud Firestore) -->
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import {
-            getAuth,
-            onAuthStateChanged,
-            signInWithEmailAndPassword,
-            createUserWithEmailAndPassword,
-            updateProfile,
-            signInWithPopup,
-            GoogleAuthProvider,
-            signOut,
-            signInWithCustomToken,
-            deleteUser,
-            EmailAuthProvider,
-            reauthenticateWithCredential,
-            reauthenticateWithPopup
-        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import {
-            getFirestore,
-            doc,
-            getDoc,
-            setDoc,
-            deleteDoc
-        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+(async () => {
+        const bridgeLoading = {
+            enabled: false,
+            auth: null,
+            loginEmail: (...args) => window.FirebaseBridgeReady.then(b => b.loginEmail(...args)),
+            registerEmail: (...args) => window.FirebaseBridgeReady.then(b => b.registerEmail(...args)),
+            loginGoogle: (...args) => window.FirebaseBridgeReady.then(b => b.loginGoogle(...args))
+        };
+        window.FirebaseBridge = bridgeLoading;
+        window.FirebaseBridgeReady = (async () => {
+          try {
+        const [appSdk, authSdk, firestoreSdk] = await Promise.all([
+            import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
+            import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"),
+            import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js")
+        ]);
+        const { initializeApp } = appSdk;
+        const {
+            getAuth, onAuthStateChanged, signInWithEmailAndPassword,
+            createUserWithEmailAndPassword, updateProfile, signInWithPopup,
+            GoogleAuthProvider, signOut, signInWithCustomToken, deleteUser,
+            EmailAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup
+        } = authSdk;
+        const { getFirestore, doc, getDoc, setDoc, deleteDoc } = firestoreSdk;
 
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'ig-planer-app';
         let fbApp = null;
@@ -770,7 +771,24 @@
                 signInWithCustomToken(fbAuth, __initial_auth_token).catch(() => {});
             }
         }
-    </script>
+    
+            return window.FirebaseBridge;
+          } catch (err) {
+            console.error('Nie udało się uruchomić Firebase Auth.', err);
+            const unavailable = {
+                enabled: false,
+                auth: null,
+                loginEmail: async () => { throw { code: 'auth/unavailable' }; },
+                registerEmail: async () => { throw { code: 'auth/unavailable' }; },
+                loginGoogle: async () => { throw { code: 'auth/unavailable' }; },
+                logout: async () => {}
+            };
+            window.FirebaseBridge = unavailable;
+            return unavailable;
+          }
+        })();
+})();
+</script>
 
     <script>
         const STORAGE_KEYS = {
@@ -1664,7 +1682,7 @@
   <!-- === PAKIET 3 NOWYCH FUNKCJI: SKANER + ZAMIENNIK IG + LEPSZA LISTA ZAKUPÓW === -->
 <div id="ig-enhancements-root">
   <!-- Pływające przyciski w prawym dolnym rogu -->
-  <div id="ig-enhancement-actions" style="position:fixed;bottom:84px;right:16px;z-index:9980;display:flex;flex-direction:column;gap:8px;align-items:flex-end;">
+  <div id="ig-enhancement-actions" style="position:fixed;bottom:84px;right:16px;z-index:9980;display:none;flex-direction:column;gap:8px;align-items:flex-end;">
     <button onclick="openSwapCalcModal()"
       style="background:#ffffff;color:#0f172a;border:1px solid #cbd5e1;border-radius:9999px;padding:10px 14px;font-weight:700;font-size:13px;box-shadow:0 6px 18px rgba(15,23,42,0.14);cursor:pointer;display:flex;align-items:center;gap:6px;">
       <span>🔄</span> Zamiennik IG
@@ -2330,13 +2348,13 @@
  let cookSteps=[], cookIndex=0, wakeLock=null, timerRemaining=0, timerInterval=null;
  const modalOpen=id=>byId(id)?.classList.contains('open');
  function validNum(id,min,max){const v=byId(id).value; if(!v)return null; const n=Number(v); if(!Number.isFinite(n)||n<min||n>max)throw new Error('Sprawdź wpisaną wartość.'); return n;}
- window.openProfileSurvey=()=>{let x={};try{x=JSON.parse(localStorage.getItem(surveyKey)||'{}')}catch{};byId('survey-weight').value=x.weightKg??'';byId('survey-height').value=x.heightCm??'';byId('survey-training').value=x.training||'';byId('survey-adult').checked=!!x.adult;byId('survey-target').value=x.adult?(x.targetWeightKg??''):'';byId('survey-consent').checked=!!x.cloudConsent;window.toggleSurveyTarget();open('profile-survey-modal')};
+ window.openProfileSurvey=()=>{window.setEnhancementActionsVisible?.(false);let x={};try{x=JSON.parse(localStorage.getItem(surveyKey)||'{}')}catch{};byId('survey-weight').value=x.weightKg??'';byId('survey-height').value=x.heightCm??'';byId('survey-training').value=x.training||'';byId('survey-adult').checked=!!x.adult;byId('survey-target').value=x.adult?(x.targetWeightKg??''):'';byId('survey-consent').checked=!!x.cloudConsent;window.toggleSurveyTarget();open('profile-survey-modal')};
  window.toggleSurveyTarget=()=>{byId('survey-target-wrap').classList.toggle('hidden',!byId('survey-adult').checked)};
  window.getCloudProfileSurvey=()=>{try{const x=JSON.parse(localStorage.getItem(surveyKey)||'null');return x?.cloudConsent?x:null}catch{return null}};
  window.storeProfileSurvey=(x,{fromCloud=false}={})=>{if(!x)return;try{localStorage.setItem(surveyKey,JSON.stringify(x));localStorage.setItem(surveySeen,'1')}catch{};if(!fromCloud&&x.cloudConsent&&window.FirebaseBridge?.enabled&&window.FirebaseBridge.auth?.currentUser)setTimeout(()=>window.onFirebaseUserChanged?.(window.FirebaseBridge.auth.currentUser),0)};
- window.saveProfileSurvey=()=>{try{const adult=byId('survey-adult').checked;const x={weightKg:validNum('survey-weight',25,500),heightCm:validNum('survey-height',100,250),training:byId('survey-training').value||null,adult,targetWeightKg:adult?validNum('survey-target',25,500):null,cloudConsent:byId('survey-consent').checked,updatedAt:new Date().toISOString()};window.storeProfileSurvey(x);closeModal('profile-survey-modal');if(x.cloudConsent&&typeof pushStateToCloud==='function')pushStateToCloud(false);if(typeof showToast==='function')showToast('Zapisano ankietę.');}catch(e){if(typeof showToast==='function')showToast(e.message||'Nie udało się zapisać.',true)}};
- window.skipProfileSurvey=()=>{localStorage.setItem(surveySeen,'1');closeModal('profile-survey-modal')};
- window.maybeOpenProfileSurvey=()=>{if(!localStorage.getItem(surveySeen))window.openProfileSurvey()};
+ window.saveProfileSurvey=()=>{try{const adult=byId('survey-adult').checked;const x={weightKg:validNum('survey-weight',25,500),heightCm:validNum('survey-height',100,250),training:byId('survey-training').value||null,adult,targetWeightKg:adult?validNum('survey-target',25,500):null,cloudConsent:byId('survey-consent').checked,updatedAt:new Date().toISOString()};window.storeProfileSurvey(x);closeModal('profile-survey-modal');window.setEnhancementActionsVisible?.(true);if(x.cloudConsent&&typeof pushStateToCloud==='function')pushStateToCloud(false);if(typeof showToast==='function')showToast('Zapisano ankietę.');}catch(e){if(typeof showToast==='function')showToast(e.message||'Nie udało się zapisać.',true)}};
+ window.skipProfileSurvey=()=>{localStorage.setItem(surveySeen,'1');closeModal('profile-survey-modal');window.setEnhancementActionsVisible?.(true)};
+ window.maybeOpenProfileSurvey=()=>{if(!localStorage.getItem(surveySeen))window.openProfileSurvey();else window.setEnhancementActionsVisible?.(true)};
  window.openPrivacyPolicy=()=>open('privacy-modal');window.closePrivacyPolicy=()=>closeModal('privacy-modal');
  window.confirmClearLocalData=()=>open('clear-data-modal');
  window.clearLocalAppData=()=>{for(const k of Object.keys(localStorage)){if(k.startsWith('ig_')||Object.values(STORAGE_KEYS).includes(k))localStorage.removeItem(k)}currentMealPlan=null;checkedShoppingItems=new Set();savedPlans=[];closeModal('clear-data-modal');renderPlan();renderShoppingList();renderSavedPlans();switchView('generator');if(typeof showToast==='function')showToast('Usunięto dane z tego urządzenia.')};
