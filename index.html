@@ -762,8 +762,11 @@
 
         if (fbAuth) {
             onAuthStateChanged(fbAuth, async (user) => {
+                // Initial auth callbacks can arrive after a sign-in request. Use Firebase's
+                // current session as the source of truth so an old null event cannot undo login.
+                const activeUser = user || fbAuth.currentUser;
                 if (window.onFirebaseUserChanged) {
-                    await window.onFirebaseUserChanged(user);
+                    await window.onFirebaseUserChanged(activeUser);
                 }
             });
 
