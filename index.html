@@ -1178,6 +1178,17 @@
             lucide.createIcons();
         }
 
+        function escapeHtml(value) {
+            const entities = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            };
+            return String(value ?? '').replace(/[&<>"']/g, character => entities[character]);
+        }
+
         function showToast(message, isError = false) {
             const toast = document.getElementById('toast');
             const toastMsg = document.getElementById('toast-message');
