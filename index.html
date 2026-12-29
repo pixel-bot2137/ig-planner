@@ -2063,5 +2063,260 @@ Dodaj skonsolidowaną listę zakupów pogrupowaną dokładnie na 4 kategorie:
   })();
 </script>
 <!-- === KONIEC KROKU 2 === -->
+    <!-- === PAKIET ULEPSZEŃ: PORCJE + CEL KCAL + ULUBIONE/BLOKADA + OFFLINE === -->
+<div id="ig-offline-banner" style="display:none;position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:10050;background:#b45309;color:#fff;padding:8px 14px;border-radius:999px;font-size:12px;font-weight:700;box-shadow:0 8px 20px rgba(0,0,0,0.2);font-family:sans-serif;white-space:nowrap;">
+  📡 Tryb offline – Twoja lista zakupów działa bez zasięgu
+</div>
+
+<script>
+(function () {
+  const LS_KEYS = {
+    servings: 'ig_servings_count',
+    kcalTarget: 'ig_kcal_target',
+    favorites: 'ig_favorite_meals',
+    blocked: 'ig_blocked_meals',
+    offlineShop: 'ig_offline_shopping_backup'
+  };
+
+  function getNum(key, fallback) {
+    const v = Number(localStorage.getItem(key));
+    return Number.isFinite(v) && v > 0 ? v : fallback;
+  }
+  function getList(key) {
+    try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch { return []; }
+  }
+  function setList(key, arr) {
+    localStorage.setItem(key, JSON.stringify([...new Set(arr)]));
+  }
+
+  let servings = getNum(LS_KEYS.servings, 1);
+  let kcalTarget = getNum(LS_KEYS.kcalTarget, 1800);
+
+  // --- 1. PRZELICZANIE SKŁADNIKÓW ---
+  function scaleAmountText(text, factor) {
+    if (!text || factor === 1) return text;
+    return text.replace(/(\d+(?:[.,]\d+)?)\s*(g|kg|ml|l|szt\.?|łyżk(?:a|i|ek)|łyżeczk(?:a|i|ek)|szklank(?:a|i|ek)|opak\.?|plaster(?:ek|ki|ków)?|ząb(?:ek|ki|ków))/gi,
+      (match, numStr, unit) => {
+        const val = parseFloat(numStr.replace(',', '.'));
+        if (isNaN(val)) return match;
+        const scaled = val * factor;
+        const formatted = scaled >= 10 ? Math.round(scaled) : Math.round(scaled * 10) / 10;
+        return `${String(formatted).replace('.', ',')} ${unit}`;
+      });
+  }
+
+  function backupShoppingOffline() {
+    try {
+      if (typeof currentMealPlan !== 'undefined' && currentMealPlan?.shoppingList) {
+        localStorage.setItem(LS_KEYS.offlineShop, JSON.stringify({
+          updatedAt: Date.now(),
+          shoppingList: currentMealPlan.shoppingList
+        }));
+      }
+    } catch (_) {}
+  }
+
+  function applyServingsToDOM() {
+    const shopRoot = document.getElementById('shop-content-wrapper');
+    if (shopRoot) {
+      const items = shopRoot.querySelectorAll('li span, label span, [data-shop-item]');
+      items.forEach(el => {
+        if (!el.dataset.origText) el.dataset.origText = el.textContent;
+        const scaled = scaleAmountText(el.dataset.origText, servings);
+        if (el.textContent !== scaled) el.textContent = scaled;
+      });
+    }
+    const badges = document.querySelectorAll('.ig-servings-label');
+    badges.forEach(b => b.textContent = `${servings} ${servings === 1 ? 'os.' : 'os.'}`);
+    backupShoppingOffline();
+  }
+
+  window.setIgServings = function (n) {
+    servings = Math.max(1, Math.min(8, Number(n) || 1));
+    localStorage.setItem(LS_KEYS.servings, String(servings));
+    document.querySelectorAll('#ig-servings-val').forEach(el => el.textContent = servings);
+    applyServingsToDOM();
+    if (typeof showToast === 'function') showToast(`Przeliczono ilości dla ${servings} os.`);
+  };
+
+  // --- 2. CEL KALORYCZNY ---
+  window.saveIgKcalTarget = function (val) {
+    const n = Math.max(1200, Math.min(4500, Number(val) || 1800));
+    kcalTarget = n;
+    localStorage.setItem(LS_KEYS.kcalTarget, String(n));
+    const input = document.getElementById('ig-kcal-input');
+    if (input) input.value = n;
+
+    // Dopisuje cel kaloryczny i preferencje do pola notatek w generatorze (jeśli istnieje)
+    syncPreferencesToGeneratorNotes();
+    if (typeof showToast === 'function') showToast(`Ustawiono cel: ${n} kcal / dzień`);
+  };
+
+  function syncPreferencesToGeneratorNotes() {
+    const notes = document.getElementById('fridgeNotes');
+    if (!notes) return;
+    const favs = getList(LS_KEYS.favorites);
+    const blocked = getList(LS_KEYS.blocked);
+    const cleaned = (notes.value || '')
+      .replace(/\[Cel:.*?\]/g, '')
+      .replace(/\[Ulubione:.*?\]/g, '')
+      .replace(/\[Unikaj:.*?\]/g, '')
+      .trim();
+
+    const tags = [`[Cel: ${kcalTarget} kcal/dzień, ${servings} os.]`];
+    if (favs.length) tags.push(`[Ulubione: ${favs.slice(0, 6).join(', ')}]`);
+    if (blocked.length) tags.push(`[Unikaj: ${blocked.slice(0, 6).join(', ')}]`);
+    notes.value = [cleaned, ...tags].filter(Boolean).join(' ');
+  }
+
+  // --- 3. ULUBIONE / NIE PROPONUJ WIĘCEJ ---
+  window.toggleFavoriteMeal = function (name, btn) {
+    let favs = getList(LS_KEYS.favorites);
+    if (favs.includes(name)) {
+      favs = favs.filter(x => x !== name);
+      if (btn) btn.style.opacity = '0.45';
+    } else {
+      favs.push(name);
+      if (btn) btn.style.opacity = '1';
+      // Usuń z zablokowanych, jeśli tam był
+      setList(LS_KEYS.blocked, getList(LS_KEYS.blocked).filter(x => x !== name));
+      if (typeof showToast === 'function') showToast(`Dodano do ulubionych: ${name}`);
+    }
+    setList(LS_KEYS.favorites, favs);
+    syncPreferencesToGeneratorNotes();
+  };
+
+  window.toggleBlockedMeal = function (name, btn) {
+    let blocked = getList(LS_KEYS.blocked);
+    if (blocked.includes(name)) {
+      blocked = blocked.filter(x => x !== name);
+      if (btn) btn.style.opacity = '0.45';
+    } else {
+      blocked.push(name);
+      if (btn) btn.style.opacity = '1';
+      setList(LS_KEYS.favorites, getList(LS_KEYS.favorites).filter(x => x !== name));
+      if (typeof showToast === 'function') showToast(`Nie będziemy już proponować: ${name}`);
+    }
+    setList(LS_KEYS.blocked, blocked);
+    syncPreferencesToGeneratorNotes();
+  };
+
+  function injectMealActionButtons() {
+    const planRoot = document.getElementById('plan-content-wrapper');
+    if (!planRoot) return;
+    const favs = getList(LS_KEYS.favorites);
+    const blocked = getList(LS_KEYS.blocked);
+
+    planRoot.querySelectorAll('article').forEach(card => {
+      if (card.querySelector('.ig-meal-actions')) return;
+      const titleEl = card.querySelector('h3, h4, strong');
+      const mealName = (titleEl?.textContent || '').trim();
+      if (!mealName) return;
+
+      const wrap = document.createElement('div');
+      wrap.className = 'ig-meal-actions no-print';
+      wrap.style.cssText = 'display:flex;gap:8px;margin-top:10px;padding-top:8px;border-top:1px dashed #e2e8f0;';
+
+      const favBtn = document.createElement('button');
+      favBtn.type = 'button';
+      favBtn.textContent = '❤️ Ulubione';
+      favBtn.style.cssText = `font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid #fecdd3;background:#fff1f2;color:#be123c;cursor:pointer;opacity:${favs.includes(mealName) ? '1' : '0.6'};`;
+      favBtn.onclick = () => window.toggleFavoriteMeal(mealName, favBtn);
+
+      const blockBtn = document.createElement('button');
+      blockBtn.type = 'button';
+      blockBtn.textContent = '🚫 Nie proponuj';
+      blockBtn.style.cssText = `font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid #e2e8f0;background:#f8fafc;color:#475569;cursor:pointer;opacity:${blocked.includes(mealName) ? '1' : '0.6'};`;
+      blockBtn.onclick = () => window.toggleBlockedMeal(mealName, blockBtn);
+
+      wrap.append(favBtn, blockBtn);
+      card.appendChild(wrap);
+    });
+  }
+
+  // --- PANEL STEROWANIA W ZAKŁADCE ZAKUPY (PORCJE) ---
+  function injectServingsBar() {
+    const shopWrapper = document.getElementById('shop-content-wrapper');
+    if (!shopWrapper || document.getElementById('ig-servings-bar')) return;
+
+    const bar = document.createElement('div');
+    bar.id = 'ig-servings-bar';
+    bar.style.cssText = 'background:#f0fdf4;border:1px solid #bbf7d0;border-radius:16px;padding:10px 14px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-family:sans-serif;';
+    bar.innerHTML = `
+      <div style="font-size:13px;font-weight:700;color:#14532d;">👥 Liczba osób / porcji</div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button type="button" onclick="setIgServings(${servings} - 1)" style="width:28px;height:28px;border-radius:999px;border:1px solid #86efac;background:#fff;font-weight:800;cursor:pointer;">−</button>
+        <span id="ig-servings-val" style="min-width:20px;text-align:center;font-weight:800;color:#166534;">${servings}</span>
+        <button type="button" onclick="setIgServings(${servings} + 1)" style="width:28px;height:28px;border-radius:999px;border:1px solid #86efac;background:#fff;font-weight:800;cursor:pointer;">+</button>
+      </div>
+    `;
+    // Upewnij się, że przyciski zawsze czytają bieżącą wartość
+    const [minusBtn, plusBtn] = bar.querySelectorAll('button');
+    minusBtn.onclick = () => window.setIgServings(servings - 1);
+    plusBtn.onclick = () => window.setIgServings(servings + 1);
+    shopWrapper.prepend(bar);
+  }
+
+  // --- PANEL CELU KALORYCZNEGO W GENERATORZE ---
+  function injectKcalPanel() {
+    const genView = document.getElementById('view-generator');
+    if (!genView || document.getElementById('ig-kcal-panel')) return;
+
+    const panel = document.createElement('div');
+    panel.id = 'ig-kcal-panel';
+    panel.style.cssText = 'background:#ffffff;border:1px solid #cedfd5;border-radius:20px;padding:14px;margin-bottom:14px;font-family:sans-serif;box-shadow:0 1px 3px rgba(0,0,0,0.04);';
+    panel.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <label for="ig-kcal-input" style="font-size:13px;font-weight:800;color:#0f172a;">🎯 Dzienny cel kaloryczny (kcal)</label>
+        <span style="font-size:11px;color:#64748b;">Ustal z dietetykiem</span>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <input id="ig-kcal-input" type="number" min="1200" max="4500" step="50" value="${kcalTarget}"
+          onchange="saveIgKcalTarget(this.value)"
+          style="width:110px;border:1px solid #cbd5e1;border-radius:10px;padding:7px 10px;font-size:14px;font-weight:700;">
+        <button type="button" onclick="saveIgKcalTarget(1600)" style="padding:6px 10px;border-radius:999px;border:1px solid #cbd5e1;background:#f8fafc;font-size:12px;font-weight:600;cursor:pointer;">1600</button>
+        <button type="button" onclick="saveIgKcalTarget(1800)" style="padding:6px 10px;border-radius:999px;border:1px solid #cbd5e1;background:#f8fafc;font-size:12px;font-weight:600;cursor:pointer;">1800</button>
+        <button type="button" onclick="saveIgKcalTarget(2000)" style="padding:6px 10px;border-radius:999px;border:1px solid #cbd5e1;background:#f8fafc;font-size:12px;font-weight:600;cursor:pointer;">2000</button>
+        <button type="button" onclick="saveIgKcalTarget(2200)" style="padding:6px 10px;border-radius:999px;border:1px solid #cbd5e1;background:#f8fafc;font-size:12px;font-weight:600;cursor:pointer;">2200</button>
+      </div>
+      <div style="font-size:11px;color:#64748b;margin-top:6px;">
+        Wskazówka: 1320 kcal bywa za niskie dla większości dorosłych. Wybrany cel zapisuje się automatycznie i jest dodawany do generatora.
+      </div>
+    `;
+    const firstChild = genView.querySelector('form') || genView.firstChild;
+    genView.insertBefore(panel, firstChild);
+  }
+
+  // --- 4. STATUS OFFLINE + SERVICE WORKER ---
+  function updateOnlineBanner() {
+    const banner = document.getElementById('ig-offline-banner');
+    if (banner) banner.style.display = navigator.onLine ? 'none' : 'block';
+  }
+  window.addEventListener('online', updateOnlineBanner);
+  window.addEventListener('offline', updateOnlineBanner);
+  updateOnlineBanner();
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    });
+  }
+
+  // Uruchamiamy panele i obserwujemy zmiany (np. po wygenerowaniu nowego planu)
+  function runAll() {
+    injectServingsBar();
+    injectKcalPanel();
+    injectMealActionButtons();
+    applyServingsToDOM();
+  }
+  runAll();
+  const observer = new MutationObserver(() => {
+    injectMealActionButtons();
+    applyServingsToDOM();
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+})();
+</script>
+<!-- === KONIEC PAKIETU ULEPSZEŃ === -->
 </body>
 </html>
