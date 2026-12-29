@@ -32,6 +32,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
+    <script>window.lucide = window.lucide || { createIcons() {} };</script>
     <script>
         tailwind.config = {
             theme: {
@@ -777,11 +778,8 @@
                 document.getElementById('dynamic-manifest').href = URL.createObjectURL(manifestBlob);
             } catch (e) {}
 
-            // Bezpieczne wyrejestrowanie starych Service Workerów, aby nie trzymały starej wersji index.html
-            if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.getRegistrations().then((regs) => {
-                    for (let reg of regs) reg.unregister();
-                }).catch(() => {});
+            if ('serviceWorker' in navigator && location.protocol === 'https:') {
+                navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => {});
             }
         }
 
@@ -878,7 +876,8 @@
                 mealsPerDay: document.querySelector('input[name="mealsPerDay"]:checked')?.value || "3",
                 cookingTime: document.getElementById('cookingTime').value,
                 exclusions: Array.from(document.querySelectorAll('input[name="exclusions"]:checked')).map(el => el.value),
-                fridgeNotes: document.getElementById('fridgeNotes').value.trim()
+                fridgeNotes: document.getElementById('fridgeNotes').value.trim(),
+                ...(window.getPlannerEnhancementPreferences?.() || {})
             };
         }
 
@@ -1237,14 +1236,19 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         task: 'plan',
-                        preferences: { days, mealsPerDay, cookingTime, exclusions, fridgeNotes }
+                        preferences: { days, mealsPerDay, cookingTime, exclusions, fridgeNotes, ...(window.getPlannerEnhancementPreferences?.() || {}) }
                     })
                 });
 
                 const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
                 if (!rawText) throw new Error("Pusta odpowiedź AI.");
 
-                currentMealPlan = JSON.parse(rawText);
+                const generatedPlan = JSON.parse(rawText);
+                const blockedNames = window.getPlannerEnhancementPreferences?.().blockedMeals || [];
+                const blockedSet = new Set(blockedNames.map(window.normalizeMealName));
+                const blockedMeal = (generatedPlan.days || []).flatMap(day => day.meals || []).find(meal => blockedSet.has(window.normalizeMealName(meal.name)));
+                if (blockedMeal) throw new Error('Plan zawiera posiłek oznaczony jako „Nie proponuj”: ' + blockedMeal.name + '. Spróbuj wygenerować ponownie.');
+                currentMealPlan = generatedPlan;
                 activeDayIndex = 0;
                 checkedShoppingItems.clear();
                 persistCurrentPlan();
@@ -1391,6 +1395,7 @@
                 const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
                 if (!rawText) throw new Error('Pusta odpowiedź');
                 const newMeal = JSON.parse(rawText);
+                if (window.isBlockedMealName?.(newMeal.name)) throw new Error('Ten posiłek jest na liście „Nie proponuj”. Spróbuj ponownie.');
                 currentMealPlan.days[dayIdx].meals[mealIdx] = newMeal;
                 persistCurrentPlan();
                 renderPlan();
@@ -1445,7 +1450,7 @@
                                     <label class="flex items-start gap-3 py-1 cursor-pointer select-none">
                                         <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleShopItem('${key}')"
                                             class="mt-0.5 w-5 h-5 rounded-md accent-sage-600 cursor-pointer shrink-0">
-                                        <span class="text-sm transition-all ${isChecked ? 'line-through text-gray-400' : 'text-graphite-800'}">${escapeHtml(item)}</span>
+                                        <span class="text-sm transition-all ${isChecked ? 'line-through text-gray-400' : 'text-graphite-800'}">${escapeHtml(window.scaleTextForServings(item))}</span>
                                     </label>
                                 </li>
                             `;
@@ -1479,7 +1484,7 @@
             let text = "🛒 Lista zakupów – IG Planer\n\n";
             currentMealPlan.shoppingList.forEach(g => {
                 text += `${g.category}:\n`;
-                (g.items || []).forEach(i => text += `☐ ${i}\n`);
+                (g.items || []).forEach(i => text += `☐ ${window.scaleTextForServings(i)}\n`);
                 text += "\n";
             });
             const ta = document.createElement('textarea');
@@ -1881,7 +1886,7 @@
     let text = '🛒 Lista zakupów – IG Planer\n\n';
     currentMealPlan.shoppingList.forEach(g => {
       text += `${g.category}:\n`;
-      (g.items || []).forEach(i => text += `☐ ${i}\n`);
+      (g.items || []).forEach(i => text += `☐ ${window.scaleTextForServings(i)}\n`);
       text += '\n';
     });
     if (navigator.share) {
@@ -1969,45 +1974,53 @@
     localStorage.setItem(key, JSON.stringify([...new Set(arr)]));
   }
 
-  let servings = getNum(LS_KEYS.servings, 1);
-  let kcalTarget = getNum(LS_KEYS.kcalTarget, 1800);
+  let servings = Math.max(1, Math.min(8, Math.round(getNum(LS_KEYS.servings, 1))));
+  let kcalTarget = Math.max(1200, Math.min(4500, Math.round(getNum(LS_KEYS.kcalTarget, 1800))));
+  window.normalizeMealName = name => String(name || '').trim().toLocaleLowerCase('pl-PL').replace(/\s+/g, ' ');
+  window.getPlannerEnhancementPreferences = () => ({
+    servings, kcalTarget,
+    favoriteMeals: getList(LS_KEYS.favorites).slice(0, 100),
+    blockedMeals: getList(LS_KEYS.blocked).slice(0, 100)
+  });
+  window.isBlockedMealName = name => {
+    const normalized = window.normalizeMealName(name);
+    return !!normalized && getList(LS_KEYS.blocked).some(item => window.normalizeMealName(item) === normalized);
+  };
 
   // --- 1. PRZELICZANIE SKŁADNIKÓW ---
   function scaleAmountText(text, factor) {
     if (!text || factor === 1) return text;
-    return text.replace(/(\d+(?:[.,]\d+)?)\s*(g|kg|ml|l|szt\.?|łyżk(?:a|i|ek)|łyżeczk(?:a|i|ek)|szklank(?:a|i|ek)|opak\.?|plaster(?:ek|ki|ków)?|ząb(?:ek|ki|ków))/gi,
-      (match, numStr, unit) => {
-        const val = parseFloat(numStr.replace(',', '.'));
-        if (isNaN(val)) return match;
-        const scaled = val * factor;
-        const formatted = scaled >= 10 ? Math.round(scaled) : Math.round(scaled * 10) / 10;
-        return `${String(formatted).replace('.', ',')} ${unit}`;
-      });
+    const unit = '(?:kg|g|ml|l|szt(?:uk|uka|uki)?\\.?|jaj(?:ko|ka|ek)|łyżk(?:a|i|ę|ek)|łyżeczk(?:a|i|ę|ek)|szklank(?:a|i|ę|ek)|opak(?:owanie|owania|owań)?\\.?|plaster(?:ek|ki|ków)?|ząb(?:ek|ki|ków)|garś(?:ć|ci)|kromk(?:a|i|ę|ek)|puszk(?:a|i|ę)|filet(?:y|ów)?|porcj(?:a|e|i)|sztuk)';
+    const pattern = new RegExp('(^|[^\\p{L}\\d])(\\d+(?:[.,]\\d+)?)(\\s*)(' + unit + ')(?![\\p{L}])', 'giu');
+    return String(text).replace(pattern, (match, prefix, number, gap, matchedUnit) => {
+      const scaled = Number(number.replace(',', '.')) * factor;
+      if (!Number.isFinite(scaled)) return match;
+      return prefix + String(Math.round(scaled * 100) / 100).replace('.', ',') + gap + matchedUnit;
+    });
   }
+
+    window.scaleTextForServings = text => scaleAmountText(text, servings);
 
   function backupShoppingOffline() {
     try {
       if (typeof currentMealPlan !== 'undefined' && currentMealPlan?.shoppingList) {
         localStorage.setItem(LS_KEYS.offlineShop, JSON.stringify({
-          updatedAt: Date.now(),
-          shoppingList: currentMealPlan.shoppingList
+          updatedAt: Date.now(), servings,
+          shoppingList: currentMealPlan.shoppingList.map(group => ({
+            category: group.category,
+            items: (group.items || []).map(item => scaleAmountText(item, servings))
+          }))
         }));
       }
     } catch (_) {}
   }
 
   function applyServingsToDOM() {
-    const shopRoot = document.getElementById('shop-content-wrapper');
-    if (shopRoot) {
-      const items = shopRoot.querySelectorAll('li span, label span, [data-shop-item]');
-      items.forEach(el => {
-        if (!el.dataset.origText) el.dataset.origText = el.textContent;
-        const scaled = scaleAmountText(el.dataset.origText, servings);
-        if (el.textContent !== scaled) el.textContent = scaled;
-      });
-    }
-    const badges = document.querySelectorAll('.ig-servings-label');
-    badges.forEach(b => b.textContent = `${servings} ${servings === 1 ? 'os.' : 'os.'}`);
+    document.querySelectorAll('#shop-content-wrapper li label > span, #plan-content-wrapper article li span:last-child').forEach(el => {
+      if (!el.dataset.origText) el.dataset.origText = el.textContent;
+      const scaled = scaleAmountText(el.dataset.origText, servings);
+      if (el.textContent !== scaled) el.textContent = scaled;
+    });
     backupShoppingOffline();
   }
 
@@ -2027,94 +2040,65 @@
     const input = document.getElementById('ig-kcal-input');
     if (input) input.value = n;
 
-    // Dopisuje cel kaloryczny i preferencje do pola notatek w generatorze (jeśli istnieje)
-    syncPreferencesToGeneratorNotes();
     if (typeof showToast === 'function') showToast(`Ustawiono cel: ${n} kcal / dzień`);
   };
 
-  function syncPreferencesToGeneratorNotes() {
-    const notes = document.getElementById('fridgeNotes');
-    if (!notes) return;
-    const favs = getList(LS_KEYS.favorites);
-    const blocked = getList(LS_KEYS.blocked);
-    const cleaned = (notes.value || '')
-      .replace(/\[Cel:.*?\]/g, '')
-      .replace(/\[Ulubione:.*?\]/g, '')
-      .replace(/\[Unikaj:.*?\]/g, '')
-      .trim();
-
-    const tags = [`[Cel: ${kcalTarget} kcal/dzień, ${servings} os.]`];
-    if (favs.length) tags.push(`[Ulubione: ${favs.slice(0, 6).join(', ')}]`);
-    if (blocked.length) tags.push(`[Unikaj: ${blocked.slice(0, 6).join(', ')}]`);
-    notes.value = [cleaned, ...tags].filter(Boolean).join(' ');
-  }
-
   // --- 3. ULUBIONE / NIE PROPONUJ WIĘCEJ ---
-  window.toggleFavoriteMeal = function (name, btn) {
-    let favs = getList(LS_KEYS.favorites);
-    if (favs.includes(name)) {
-      favs = favs.filter(x => x !== name);
-      if (btn) btn.style.opacity = '0.45';
-    } else {
-      favs.push(name);
-      if (btn) btn.style.opacity = '1';
-      // Usuń z zablokowanych, jeśli tam był
-      setList(LS_KEYS.blocked, getList(LS_KEYS.blocked).filter(x => x !== name));
-      if (typeof showToast === 'function') showToast(`Dodano do ulubionych: ${name}`);
-    }
-    setList(LS_KEYS.favorites, favs);
-    syncPreferencesToGeneratorNotes();
+  function refreshMealButtons() {
+    const favorites = new Set(getList(LS_KEYS.favorites).map(window.normalizeMealName));
+    const blocked = new Set(getList(LS_KEYS.blocked).map(window.normalizeMealName));
+    document.querySelectorAll('.ig-meal-actions').forEach(wrap => {
+      const name = window.normalizeMealName(wrap.dataset.mealName);
+      const favorite = wrap.querySelector('[data-action="favorite"]');
+      const avoid = wrap.querySelector('[data-action="blocked"]');
+      if (favorite) { const active = favorites.has(name); favorite.setAttribute('aria-pressed', String(active)); favorite.style.opacity = active ? '1' : '0.55'; }
+      if (avoid) { const active = blocked.has(name); avoid.setAttribute('aria-pressed', String(active)); avoid.style.opacity = active ? '1' : '0.55'; }
+    });
+  }
+  window.toggleFavoriteMeal = function (name) {
+    const key = window.normalizeMealName(name);
+    const favorites = getList(LS_KEYS.favorites);
+    const exists = favorites.some(item => window.normalizeMealName(item) === key);
+    setList(LS_KEYS.favorites, exists ? favorites.filter(item => window.normalizeMealName(item) !== key) : [...favorites, name]);
+    if (!exists) setList(LS_KEYS.blocked, getList(LS_KEYS.blocked).filter(item => window.normalizeMealName(item) !== key));
+    refreshMealButtons();
   };
-
-  window.toggleBlockedMeal = function (name, btn) {
-    let blocked = getList(LS_KEYS.blocked);
-    if (blocked.includes(name)) {
-      blocked = blocked.filter(x => x !== name);
-      if (btn) btn.style.opacity = '0.45';
-    } else {
-      blocked.push(name);
-      if (btn) btn.style.opacity = '1';
-      setList(LS_KEYS.favorites, getList(LS_KEYS.favorites).filter(x => x !== name));
-      if (typeof showToast === 'function') showToast(`Nie będziemy już proponować: ${name}`);
-    }
-    setList(LS_KEYS.blocked, blocked);
-    syncPreferencesToGeneratorNotes();
+  window.toggleBlockedMeal = function (name) {
+    const key = window.normalizeMealName(name);
+    const blocked = getList(LS_KEYS.blocked);
+    const exists = blocked.some(item => window.normalizeMealName(item) === key);
+    setList(LS_KEYS.blocked, exists ? blocked.filter(item => window.normalizeMealName(item) !== key) : [...blocked, name]);
+    if (!exists) setList(LS_KEYS.favorites, getList(LS_KEYS.favorites).filter(item => window.normalizeMealName(item) !== key));
+    refreshMealButtons();
   };
 
   function injectMealActionButtons() {
-    const planRoot = document.getElementById('plan-content-wrapper');
-    if (!planRoot) return;
-    const favs = getList(LS_KEYS.favorites);
-    const blocked = getList(LS_KEYS.blocked);
-
-    planRoot.querySelectorAll('article').forEach(card => {
+    const root = document.getElementById('plan-content-wrapper');
+    if (!root) return;
+    root.querySelectorAll('article').forEach(card => {
       if (card.querySelector('.ig-meal-actions')) return;
-      const titleEl = card.querySelector('h3, h4, strong');
-      const mealName = (titleEl?.textContent || '').trim();
-      if (!mealName) return;
-
+      const title = card.querySelector('h3, h4, strong');
+      const name = (title?.textContent || '').trim();
+      if (!name) return;
       const wrap = document.createElement('div');
       wrap.className = 'ig-meal-actions no-print';
-      wrap.style.cssText = 'display:flex;gap:8px;margin-top:10px;padding-top:8px;border-top:1px dashed #e2e8f0;';
-
-      const favBtn = document.createElement('button');
-      favBtn.type = 'button';
-      favBtn.textContent = '❤️ Ulubione';
-      favBtn.style.cssText = `font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid #fecdd3;background:#fff1f2;color:#be123c;cursor:pointer;opacity:${favs.includes(mealName) ? '1' : '0.6'};`;
-      favBtn.onclick = () => window.toggleFavoriteMeal(mealName, favBtn);
-
-      const blockBtn = document.createElement('button');
-      blockBtn.type = 'button';
-      blockBtn.textContent = '🚫 Nie proponuj';
-      blockBtn.style.cssText = `font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid #e2e8f0;background:#f8fafc;color:#475569;cursor:pointer;opacity:${blocked.includes(mealName) ? '1' : '0.6'};`;
-      blockBtn.onclick = () => window.toggleBlockedMeal(mealName, blockBtn);
-
-      wrap.append(favBtn, blockBtn);
+      wrap.dataset.mealName = name;
+      wrap.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin:10px 20px 14px;padding-top:10px;border-top:1px dashed #e2e8f0;';
+      [['favorite', '❤️ Ulubione'], ['blocked', '🚫 Nie proponuj']].forEach(([action, label]) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.action = action;
+        button.textContent = label;
+        button.style.cssText = 'font-size:12px;font-weight:700;padding:7px 11px;border-radius:999px;border:1px solid #cbd5e1;background:#f8fafc;cursor:pointer;';
+        button.onclick = () => action === 'favorite' ? window.toggleFavoriteMeal(name) : window.toggleBlockedMeal(name);
+        wrap.appendChild(button);
+      });
       card.appendChild(wrap);
     });
+    refreshMealButtons();
   }
 
-  // --- PANEL STEROWANIA W ZAKŁADCE ZAKUPY (PORCJE) ---
+  // --- PANEL STEROWANIA W ZAKŁADCE ZAKUPY (PORCJE) ---  // --- PANEL STEROWANIA W ZAKŁADCE ZAKUPY (PORCJE) ---
   function injectServingsBar() {
     const shopWrapper = document.getElementById('shop-content-wrapper');
     if (!shopWrapper || document.getElementById('ig-servings-bar')) return;
