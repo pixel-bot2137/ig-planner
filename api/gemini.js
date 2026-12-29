@@ -78,8 +78,9 @@ export default async function handler(req, res) {
     'fridge-scan': ['task', 'preferences', 'imageBase64'],
     'swap-calc': ['task', 'preferences', 'product'],
   };
+  if (!Object.prototype.hasOwnProperty.call(fieldsByTask, task)) return badRequest(res);
   const allowedFields = fieldsByTask[task];
-  if (!allowedFields || Object.keys(body).some((key) => !allowedFields.includes(key))) return badRequest(res);
+  if (Object.keys(body).some((key) => !allowedFields.includes(key))) return badRequest(res);
   const preferences = normalizePreferences(body.preferences);
   if (!preferences) return badRequest(res);
   let contents;
