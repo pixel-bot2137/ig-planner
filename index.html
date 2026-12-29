@@ -1477,7 +1477,7 @@
                                     <label class="flex items-start gap-3 py-1 cursor-pointer select-none">
                                         <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleShopItem('${key}')"
                                             class="mt-0.5 w-5 h-5 rounded-md accent-sage-600 cursor-pointer shrink-0">
-                                        <span class="text-sm transition-all ${isChecked ? 'line-through text-gray-400' : 'text-graphite-800'}">${escapeHtml(window.scaleTextForServings(item))}</span>
+                                        <span class="text-sm transition-all ${isChecked ? 'line-through text-gray-400' : 'text-graphite-800'}">${escapeHtml(item)}</span>
                                     </label>
                                 </li>
                             `;
