@@ -1436,6 +1436,7 @@
         }
 
         function renderShoppingList() {
+            if (window.ensureShoppingQuantities?.(currentMealPlan)) persistCurrentPlan();
             const empty = document.getElementById('shop-empty-state');
             const wrapper = document.getElementById('shop-content-wrapper');
             const badge = document.getElementById('nav-shop-badge');
@@ -2017,7 +2018,7 @@
   // --- 1. PRZELICZANIE SKŁADNIKÓW ---
   function scaleAmountText(text, factor) {
     if (!text || factor === 1) return text;
-    const unit = '(?:kg|g|ml|l|szt(?:uk|uka|uki)?\\.?|jaj(?:ko|ka|ek)|łyżk(?:a|i|ę|ek)|łyżeczk(?:a|i|ę|ek)|szklank(?:a|i|ę|ek)|opak(?:owanie|owania|owań)?\\.?|plaster(?:ek|ki|ków)?|ząb(?:ek|ki|ków)|garś(?:ć|ci)|kromk(?:a|i|ę|ek)|puszk(?:a|i|ę)|filet(?:y|ów)?|porcj(?:a|e|i)|sztuk)';
+    const unit = '(?:kg|dag|g|ml|l|szt(?:uk|uka|uki)?\\.?|jaj(?:ko|ka|ek)|łyżk(?:a|i|ę|ek)|łyżeczk(?:a|i|ę|ek)|szklank(?:a|i|ę|ek)|opak(?:owanie|owania|owań)?\\.?|plaster(?:ek|ki|ków)?|ząb(?:ek|ki|ków)|garś(?:ć|ci)|kromk(?:a|i|ę|ek)|puszk(?:a|i|ę)|filet(?:y|ów)?|porcj(?:a|e|i)|sztuk)';
     const pattern = new RegExp('(^|[^\\p{L}\\d])(\\d+(?:[.,]\\d+)?)(\\s*)(' + unit + ')(?![\\p{L}])', 'giu');
     return String(text).replace(pattern, (match, prefix, number, gap, matchedUnit) => {
       const scaled = Number(number.replace(',', '.')) * factor;
@@ -2027,6 +2028,52 @@
   }
 
     window.scaleTextForServings = text => scaleAmountText(text, servings);
+
+  window.ensureShoppingQuantities = function (plan) {
+    if (!plan?.days?.length || !Array.isArray(plan.shoppingList)) return false;
+    const allItems = plan.shoppingList.flatMap(group => group.items || []);
+    const containsAmount = item => /(?:^|[^\d])\d+(?:[.,]\d+)?\s*(?:kg|dag|g|ml|l|szt\.?|jaj(?:ko|ka|ek)|łyżk(?:a|i|ę|ek)|łyżeczk(?:a|i|ę|ek)|szklank(?:a|i|ę|ek)|opak(?:owanie|owania|owań)?|plaster(?:ek|ki|ków)?|ząb(?:ek|ki|ków)|garś(?:ć|ci)|kromk(?:a|i|ę|ek)|puszk(?:a|i|ę)|filet(?:y|ów)?|porcj(?:a|e|i))/i.test(String(item));
+    if (allItems.length && allItems.every(containsAmount)) return false;
+    const ingredientItems = plan.days.flatMap(day => (day.meals || []).flatMap(meal => meal.ingredients || []))
+      .filter(item => typeof item === 'string' && item.trim());
+    if (!ingredientItems.length || !ingredientItems.some(containsAmount)) return false;
+
+    const categoryFor = item => {
+      const value = item.toLocaleLowerCase('pl-PL');
+      if (/(warzy|owoc|pomidor|ogórek|ogork|papryk|brokuł|brokul|sałat|salat|marchew|jabłk|jablk|banan|cytrus|szpinak|cukini)/i.test(value)) return 'Warzywa i owoce';
+      if (/(mleko|jogurt|skyr|kefir|maślank|maslank|ser|twaróg|twarog|jajk|jajko|śmietan|smietan)/i.test(value)) return 'Nabiał i jajka';
+      if (/(kurczak|indyk|wołow|wolow|wieprz|mięs|mies|ryb|łosoś|losos|tuńczyk|tunczyk|tofu|fasol|ciecierzyc|soczewic|groch)/i.test(value)) return 'Mięso/Ryby/Strączki';
+      return 'Produkty suche i przyprawy';
+    };
+    const output = new Map([
+      ['Warzywa i owoce', []], ['Nabiał i jajka', []],
+      ['Mięso/Ryby/Strączki', []], ['Produkty suche i przyprawy', []]
+    ]);
+    const combined = new Map();
+    const quantityPattern = /^\s*(\d+(?:[.,]\d+)?)\s*(kg|dag|g|ml|l|szt\.?|jaj(?:ko|ka|ek)|łyżk(?:a|i|ę|ek)|łyżeczk(?:a|i|ę|ek)|szklank(?:a|i|ę|ek)|opak(?:owanie|owania|owań)?|plaster(?:ek|ki|ków)?|ząb(?:ek|ki|ków)|garś(?:ć|ci)|kromk(?:a|i|ę|ek)|puszk(?:a|i|ę)|filet(?:y|ów)?|porcj(?:a|e|i))\s+(.+)$/i;
+    ingredientItems.forEach(raw => {
+      const item = raw.trim();
+      const match = item.match(quantityPattern);
+      const category = categoryFor(item);
+      if (!match) { output.get(category).push(item); return; }
+      const amount = Number(match[1].replace(',', '.'));
+      const unit = match[2];
+      const name = match[3].trim();
+      const key = category + '|' + unit.toLocaleLowerCase('pl-PL') + '|' + name.toLocaleLowerCase('pl-PL');
+      const previous = combined.get(key);
+      if (previous) previous.amount += amount;
+      else combined.set(key, { category, amount, unit, name });
+    });
+    combined.forEach(entry => {
+      const amount = String(Math.round(entry.amount * 100) / 100).replace('.', ',');
+      output.get(entry.category).push(amount + ' ' + entry.unit + ' ' + entry.name);
+    });
+    const rebuilt = [...output.entries()].filter(([, items]) => items.length).map(([category, items]) => ({ category, items }));
+    const custom = plan.shoppingList.filter(group => group.category === 'Inne / Własne' && (group.items || []).length);
+    if (!rebuilt.length) return false;
+    plan.shoppingList = rebuilt.concat(custom);
+    return true;
+  };
 
   function backupShoppingOffline() {
     try {
