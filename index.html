@@ -585,6 +585,8 @@
                         <i data-lucide="refresh-cw" class="w-4 h-4"></i>
                         Wymuś synchronizację z chmurą
                     </button>
+                    <button onclick="openProfileSurvey()" class="w-full py-3.5 rounded-2xl bg-sage-50 text-sage-800 border border-sage-200 font-semibold text-sm">Edytuj ankietę profilu</button>
+                    <button onclick="openDeleteAccount()" class="w-full py-3.5 rounded-2xl bg-white hover:bg-red-50 text-red-700 border border-red-300 font-semibold text-sm">Usuń konto i dane</button>
                     <button onclick="handleSignOut()" class="w-full py-3.5 rounded-2xl bg-white hover:bg-red-50 text-red-600 border border-red-200 font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-all">
                         <i data-lucide="log-out" class="w-4 h-4"></i>
                         Wyloguj się
@@ -592,6 +594,11 @@
                 </div>
             </div>
 
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="openProfileSurvey()" class="py-3 rounded-2xl bg-sage-50 text-sage-800 border border-sage-200 text-xs font-semibold">Ankieta profilu</button>
+                <button onclick="openPrivacyPolicy()" class="py-3 rounded-2xl bg-white text-sage-800 border border-sage-200 text-xs font-semibold">Prywatność</button>
+            </div>
+            <button onclick="confirmClearLocalData()" class="w-full py-3 rounded-2xl bg-white text-red-600 border border-red-200 text-xs font-semibold">Usuń dane z tego urządzenia</button>
             <div class="bg-white rounded-3xl border border-sage-200/80 p-4 shadow-sm flex items-center justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0">
                     <div class="w-10 h-10 rounded-xl bg-sage-50 text-sage-600 flex items-center justify-center shrink-0">
@@ -651,13 +658,18 @@
             signInWithPopup,
             GoogleAuthProvider,
             signOut,
-            signInWithCustomToken
+            signInWithCustomToken,
+            deleteUser,
+            EmailAuthProvider,
+            reauthenticateWithCredential,
+            reauthenticateWithPopup
         } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import {
             getFirestore,
             doc,
             getDoc,
-            setDoc
+            setDoc,
+            deleteDoc
         } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'ig-planer-app';
@@ -730,6 +742,20 @@
             async logout() {
                 if (!fbAuth) return;
                 await signOut(fbAuth);
+            },
+            async deleteAccount(password) {
+                const user = fbAuth?.currentUser;
+                if (!user) throw new Error('Zaloguj się ponownie, aby usunąć konto.');
+                const providerIds = (user.providerData || []).map(p => p.providerId);
+                if (providerIds.includes('password')) {
+                    if (!password) throw new Error('Wpisz hasło, aby potwierdzić usunięcie.');
+                    await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
+                } else if (providerIds.includes('google.com')) {
+                    await reauthenticateWithPopup(user, new GoogleAuthProvider());
+                }
+                const ref = this.getUserDocRef(user.uid);
+                if (ref) await deleteDoc(ref);
+                await deleteUser(user);
             }
         };
 
@@ -850,6 +876,7 @@
                 switchView('generator');
             }
             renderSavedPlans();
+            window.maybeOpenProfileSurvey?.();
         };
 
         function loadFromLocalStorage() {
@@ -951,7 +978,8 @@
                     preferences: getPreferencesFromForm(),
                     currentMealPlanJson: currentMealPlan ? JSON.stringify(currentMealPlan) : null,
                     checkedShoppingItems: Array.from(checkedShoppingItems),
-                    savedPlansJson: JSON.stringify(savedPlans)
+                    savedPlansJson: JSON.stringify(savedPlans),
+                    profileSurvey: window.getCloudProfileSurvey?.() || null
                 });
                 if (showNotification) showToast('Zsynchronizowano dane z chmurą!');
             } catch (e) {
@@ -971,6 +999,8 @@
                 try {
                     const cloudData = await window.FirebaseBridge.loadUserData(user.uid);
                     if (cloudData) {
+                        if (cloudData.profileSurvey) window.storeProfileSurvey?.(cloudData.profileSurvey, { fromCloud: true });
+                        else if (window.getCloudProfileSurvey?.()) await pushStateToCloud(false);
                         if (cloudData.preferences) {
                             applyPreferencesToForm(cloudData.preferences);
                             localStorage.setItem(STORAGE_KEYS.PREFERENCES, JSON.stringify(cloudData.preferences));
@@ -1384,6 +1414,7 @@
                         </div>
                     </div>
                     <div class="px-5 py-3 bg-gray-50/70 border-t border-sage-100 flex justify-end">
+                        <button onclick="openCookingMode(${activeDayIndex}, ${mealIdx})" class="inline-flex items-center gap-1.5 text-xs font-semibold text-sage-700 bg-white border border-sage-200 px-3.5 py-2 rounded-xl shadow-sm active:scale-95 transition-all"><i data-lucide="chef-hat" class="w-3.5 h-3.5"></i><span>Gotuję</span></button>
                         <button onclick="swapMeal(${activeDayIndex}, ${mealIdx})" id="swap-btn-${activeDayIndex}-${mealIdx}"
                             class="inline-flex items-center gap-1.5 text-xs font-semibold text-sage-700 bg-white border border-sage-200 px-3.5 py-2 rounded-xl shadow-sm active:scale-95 transition-all disabled:opacity-50">
                             <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
@@ -2259,5 +2290,71 @@
 })();
 </script>
 <!-- === KONIEC PAKIETU ULEPSZEŃ === -->
+
+<style>
+.ig-modal{position:fixed;inset:0;z-index:1000;background:#17231ecc;display:none;align-items:center;justify-content:center;padding:1rem}
+.ig-modal.open{display:flex}.ig-modal-card{width:min(100%,560px);max-height:92dvh;overflow:auto;background:#fff;border-radius:1.5rem;padding:1.25rem;box-shadow:0 20px 70px #0004}
+.cook-step{font-size:clamp(1.5rem,5vw,2.4rem);line-height:1.35;font-weight:650;min-height:9rem;display:flex;align-items:center}
+</style>
+<div id="cooking-modal" class="ig-modal" role="dialog" aria-modal="true" aria-labelledby="cook-title">
+ <div class="ig-modal-card space-y-4">
+  <div class="flex justify-between items-start"><div><p class="text-xs text-sage-600 font-bold">TRYB GOTOWANIA</p><h2 id="cook-title" class="text-xl font-bold"></h2></div><button onclick="closeCookingMode()" aria-label="Zamknij" class="text-2xl px-2">×</button></div>
+  <div id="cook-progress" class="text-sm text-gray-500"></div><div id="cook-step" class="cook-step"></div>
+  <div class="flex gap-2"><button onclick="moveCookStep(-1)" class="flex-1 py-3 rounded-xl border">Poprzedni</button><button onclick="moveCookStep(1)" class="flex-1 py-3 rounded-xl bg-sage-600 text-white font-semibold">Następny</button></div>
+  <div class="rounded-2xl bg-sage-50 p-4 space-y-3"><div class="flex items-center justify-between"><b>Minutnik</b><span id="cook-timer-display" class="text-2xl font-bold tabular-nums">00:00</span></div><div class="flex gap-2"><input id="cook-timer-minutes" type="number" min="1" max="240" value="10" aria-label="Minuty" class="w-20 rounded-xl border p-2"><button id="cook-timer-toggle" onclick="toggleCookTimer()" class="flex-1 py-2 rounded-xl bg-sage-600 text-white">Start</button><button onclick="resetCookTimer()" class="px-4 rounded-xl border">Reset</button></div></div>
+  <p id="cook-wake-status" class="text-xs text-gray-500">Ekran pozostanie aktywny, jeśli urządzenie obsługuje tę funkcję.</p>
+ </div>
+</div>
+<div id="profile-survey-modal" class="ig-modal" role="dialog" aria-modal="true" aria-labelledby="survey-title">
+ <div class="ig-modal-card space-y-4"><div><p class="text-xs text-sage-600 font-bold">TWÓJ PROFIL</p><h2 id="survey-title" class="text-xl font-bold">Dopasuj aplikację do siebie</h2><p class="text-sm text-gray-600 mt-1">Odpowiedzi są opcjonalne. Nie wyliczamy z nich BMI ani celu kalorii.</p></div>
+ <label class="block text-sm font-medium">Masa ciała (kg)<input id="survey-weight" type="number" min="25" max="500" step="0.1" class="mt-1 w-full rounded-xl border p-3"></label>
+ <label class="block text-sm font-medium">Wzrost (cm)<input id="survey-height" type="number" min="100" max="250" class="mt-1 w-full rounded-xl border p-3"></label>
+ <label class="block text-sm font-medium">Aktywność treningowa<select id="survey-training" class="mt-1 w-full rounded-xl border p-3"><option value="">Pomiń</option><option value="none">Nie trenuję regularnie</option><option value="1-2">1–2 razy w tygodniu</option><option value="3-4">3–4 razy w tygodniu</option><option value="5+">5 lub więcej razy w tygodniu</option></select></label>
+ <label class="flex gap-2 items-start text-sm"><input id="survey-adult" type="checkbox" onchange="toggleSurveyTarget()" class="mt-1"><span>Mam ukończone 18 lat</span></label>
+ <label id="survey-target-wrap" class="hidden block text-sm font-medium">Masa ciała, którą chcesz osiągnąć (kg)<input id="survey-target" type="number" min="25" max="500" step="0.1" class="mt-1 w-full rounded-xl border p-3"></label>
+ <label class="flex gap-2 items-start text-xs text-gray-600"><input id="survey-consent" type="checkbox" class="mt-0.5"><span>Wyrażam zgodę na zapisanie i przetwarzanie moich danych o masie ciała, wzroście, aktywności i ewentualnym celu w moim koncie, aby odtworzyć je po zalogowaniu. Bez zaznaczenia pozostaną tylko na tym urządzeniu.</span></label>
+ <div class="flex gap-2"><button onclick="skipProfileSurvey()" class="flex-1 py-3 rounded-xl border">Pomiń</button><button onclick="saveProfileSurvey()" class="flex-1 py-3 rounded-xl bg-sage-600 text-white font-semibold">Zapisz</button></div></div>
+</div>
+<div id="privacy-modal" class="ig-modal" role="dialog" aria-modal="true" aria-labelledby="privacy-title"><div class="ig-modal-card space-y-3"><div class="flex justify-between"><h2 id="privacy-title" class="text-xl font-bold">Prywatność w IG Planerze</h2><button onclick="closePrivacyPolicy()" class="text-2xl">×</button></div>
+<p class="text-sm text-gray-700">Administratorem danych w aplikacji jest właściciel IG Planera. Kontakt: <a class="text-sage-700 underline" href="mailto:ahujcietoessa@gmail.com">ahujcietoessa@gmail.com</a>.</p>
+<p class="text-sm text-gray-700">Konto obsługuje Firebase Authentication. Jadłospisy, preferencje, lista zakupów i ankieta (jeśli włączysz synchronizację) są przechowywane w Firebase Firestore. Bez synchronizacji dane pozostają w pamięci przeglądarki.</p>
+<p class="text-sm text-gray-700">Zapytania potrzebne do generowania jadłospisu są wysyłane do usługi AI Google Gemini. Zdjęcie lodówki jest wysyłane do Gemini podczas skanowania; aplikacja nie zapisuje go w swoim Firestore. Odpowiedzi ankiety nie są wysyłane do AI.</p>
+<p class="text-sm text-gray-700">Dane są używane do działania aplikacji i przechowywane do czasu ich usunięcia. Możesz usunąć dane lokalne z ekranu konta lub konto wraz z danymi w Firestore. Dostawcy Firebase i Gemini mogą przetwarzać dane techniczne zgodnie ze swoimi zasadami. Możesz skontaktować się w sprawie dostępu, poprawienia lub usunięcia danych.</p><button onclick="closePrivacyPolicy()" class="w-full py-3 rounded-xl bg-sage-600 text-white font-semibold">Zamknij</button></div></div>
+<div id="delete-account-modal" class="ig-modal" role="dialog" aria-modal="true"><div class="ig-modal-card space-y-3"><h2 class="text-xl font-bold text-red-700">Usuń konto i dane</h2><p class="text-sm text-gray-700">Usuniemy konto logowania i dane synchronizowane w aplikacji. To działanie jest trwałe. Wpisz USUŃ, aby potwierdzić.</p><input id="delete-confirm-text" class="w-full rounded-xl border p-3" placeholder="USUŃ"><label id="delete-password-wrap" class="hidden text-sm">Hasło<input id="delete-password" type="password" class="mt-1 w-full rounded-xl border p-3"></label><p id="delete-error" class="text-sm text-red-700"></p><div class="flex gap-2"><button onclick="closeDeleteAccount()" class="flex-1 py-3 rounded-xl border">Anuluj</button><button onclick="deleteAccountNow()" class="flex-1 py-3 rounded-xl bg-red-600 text-white font-semibold">Usuń konto</button></div></div></div>
+<div id="clear-data-modal" class="ig-modal" role="dialog" aria-modal="true"><div class="ig-modal-card space-y-3"><h2 class="text-xl font-bold">Usuń dane z urządzenia?</h2><p class="text-sm">Usuniemy lokalne plany, ustawienia, ankietę i listę zakupów. Dane konta w chmurze pozostaną.</p><div class="flex gap-2"><button onclick="closeModal('clear-data-modal')" class="flex-1 py-3 rounded-xl border">Anuluj</button><button onclick="clearLocalAppData()" class="flex-1 py-3 rounded-xl bg-red-600 text-white">Usuń dane</button></div></div></div>
+<script>
+(() => {
+ const byId=id=>document.getElementById(id), open=id=>byId(id)?.classList.add('open');
+ window.closeModal=id=>byId(id)?.classList.remove('open');
+ const surveyKey='ig_profile_survey_v1', surveySeen='ig_profile_survey_seen_v1';
+ let cookSteps=[], cookIndex=0, wakeLock=null, timerRemaining=0, timerInterval=null;
+ const modalOpen=id=>byId(id)?.classList.contains('open');
+ function validNum(id,min,max){const v=byId(id).value; if(!v)return null; const n=Number(v); if(!Number.isFinite(n)||n<min||n>max)throw new Error('Sprawdź wpisaną wartość.'); return n;}
+ window.openProfileSurvey=()=>{let x={};try{x=JSON.parse(localStorage.getItem(surveyKey)||'{}')}catch{};byId('survey-weight').value=x.weightKg??'';byId('survey-height').value=x.heightCm??'';byId('survey-training').value=x.training||'';byId('survey-adult').checked=!!x.adult;byId('survey-target').value=x.adult?(x.targetWeightKg??''):'';byId('survey-consent').checked=!!x.cloudConsent;window.toggleSurveyTarget();open('profile-survey-modal')};
+ window.toggleSurveyTarget=()=>{byId('survey-target-wrap').classList.toggle('hidden',!byId('survey-adult').checked)};
+ window.getCloudProfileSurvey=()=>{try{const x=JSON.parse(localStorage.getItem(surveyKey)||'null');return x?.cloudConsent?x:null}catch{return null}};
+ window.storeProfileSurvey=(x,{fromCloud=false}={})=>{if(!x)return;try{localStorage.setItem(surveyKey,JSON.stringify(x));localStorage.setItem(surveySeen,'1')}catch{};if(!fromCloud&&x.cloudConsent&&window.FirebaseBridge?.enabled&&window.FirebaseBridge.auth?.currentUser)setTimeout(()=>window.onFirebaseUserChanged?.(window.FirebaseBridge.auth.currentUser),0)};
+ window.saveProfileSurvey=()=>{try{const adult=byId('survey-adult').checked;const x={weightKg:validNum('survey-weight',25,500),heightCm:validNum('survey-height',100,250),training:byId('survey-training').value||null,adult,targetWeightKg:adult?validNum('survey-target',25,500):null,cloudConsent:byId('survey-consent').checked,updatedAt:new Date().toISOString()};window.storeProfileSurvey(x);closeModal('profile-survey-modal');if(x.cloudConsent&&typeof pushStateToCloud==='function')pushStateToCloud(false);if(typeof showToast==='function')showToast('Zapisano ankietę.');}catch(e){if(typeof showToast==='function')showToast(e.message||'Nie udało się zapisać.',true)}};
+ window.skipProfileSurvey=()=>{localStorage.setItem(surveySeen,'1');closeModal('profile-survey-modal')};
+ window.maybeOpenProfileSurvey=()=>{if(!localStorage.getItem(surveySeen))window.openProfileSurvey()};
+ window.openPrivacyPolicy=()=>open('privacy-modal');window.closePrivacyPolicy=()=>closeModal('privacy-modal');
+ window.confirmClearLocalData=()=>open('clear-data-modal');
+ window.clearLocalAppData=()=>{for(const k of Object.keys(localStorage)){if(k.startsWith('ig_')||Object.values(STORAGE_KEYS).includes(k))localStorage.removeItem(k)}currentMealPlan=null;checkedShoppingItems=new Set();savedPlans=[];closeModal('clear-data-modal');renderPlan();renderShoppingList();renderSavedPlans();switchView('generator');if(typeof showToast==='function')showToast('Usunięto dane z tego urządzenia.')};
+ window.openDeleteAccount=()=>{byId('delete-confirm-text').value='';byId('delete-error').textContent='';byId('delete-password').value='';const providers=window.FirebaseBridge?.auth?.currentUser?.providerData||[];byId('delete-password-wrap').classList.toggle('hidden',!providers.some(p=>p.providerId==='password'));open('delete-account-modal')};
+ window.closeDeleteAccount=()=>closeModal('delete-account-modal');
+ window.deleteAccountNow=async()=>{if(byId('delete-confirm-text').value.trim()!=='USUŃ'){byId('delete-error').textContent='Wpisz dokładnie USUŃ.';return}try{await window.FirebaseBridge.deleteAccount(byId('delete-password').value);closeModal('delete-account-modal');window.clearLocalAppData();if(typeof showToast==='function')showToast('Konto i dane zostały usunięte.')}catch(e){byId('delete-error').textContent=e.code==='auth/requires-recent-login'?'Zaloguj się ponownie i spróbuj jeszcze raz.':(e.message||'Nie udało się usunąć konta.')}};
+ const getMeal=(d,m)=>currentMealPlan?.days?.[d]?.meals?.[m]||null;
+ function renderCookStep(){byId('cook-progress').textContent='Krok '+(cookIndex+1)+' z '+cookSteps.length;byId('cook-step').textContent=cookSteps[cookIndex]||'Brak instrukcji przygotowania.';byId('cook-title').textContent=window.currentCookMeal?.name||'Posiłek'}
+ window.openCookingMode=async(d,m)=>{const meal=getMeal(d,m);if(!meal)return;window.currentCookMeal=meal;let raw=String(meal.instructions||meal.recipe||'').replace(/\r/g,'').trim();cookSteps=raw.split(/\n+|(?<=[.!?])\s+(?=[A-ZĄĆĘŁŃÓŚŹŻ0-9])/u).map(x=>x.replace(/^\s*(?:\d+[.)]|[-•])\s*/,'').trim()).filter(Boolean);if(!cookSteps.length)cookSteps=['Przygotuj składniki: '+(meal.ingredients||[]).map(x=>typeof x==='string'?x:x.name).join(', ')+'.','Postępuj zgodnie z opisem posiłku i sprawdzaj stopień przygotowania.'];cookIndex=0;renderCookStep();let mins=Number(String(meal.prepTime||'').match(/\d+/)?.[0])||10;byId('cook-timer-minutes').value=Math.min(240,mins);resetCookTimer();open('cooking-modal');try{if('wakeLock'in navigator){wakeLock=await navigator.wakeLock.request('screen');byId('cook-wake-status').textContent='Ekran pozostanie aktywny podczas gotowania.';wakeLock.addEventListener('release',()=>{wakeLock=null})}else byId('cook-wake-status').textContent='Ta przeglądarka nie obsługuje blokady wygaszania ekranu.'}catch{byId('cook-wake-status').textContent='Nie udało się zablokować wygaszania. Zostaw aplikację otwartą.'}};
+ window.moveCookStep=n=>{cookIndex=Math.max(0,Math.min(cookSteps.length-1,cookIndex+n));renderCookStep()};
+ window.closeCookingMode=()=>{closeModal('cooking-modal');if(timerInterval)clearInterval(timerInterval);timerInterval=null;wakeLock?.release?.();wakeLock=null};
+ function displayTimer(){const n=Math.max(0,timerRemaining);byId('cook-timer-display').textContent=String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
+ window.resetCookTimer=()=>{if(timerInterval)clearInterval(timerInterval);timerInterval=null;timerRemaining=(Number(byId('cook-timer-minutes').value)||1)*60;displayTimer();byId('cook-timer-toggle').textContent='Start'};
+ window.toggleCookTimer=()=>{if(timerInterval){clearInterval(timerInterval);timerInterval=null;byId('cook-timer-toggle').textContent='Wznów';return}if(timerRemaining<=0)window.resetCookTimer();byId('cook-timer-toggle').textContent='Pauza';timerInterval=setInterval(()=>{timerRemaining--;displayTimer();if(timerRemaining<=0){clearInterval(timerInterval);timerInterval=null;byId('cook-timer-toggle').textContent='Start';if(typeof showToast==='function')showToast('Minutnik zakończył odliczanie.');else alert('Minutnik zakończył odliczanie.')}},1000)};
+ document.addEventListener('visibilitychange',async()=>{if(modalOpen('cooking-modal')&&document.visibilityState==='visible'&&!wakeLock&&'wakeLock'in navigator){try{wakeLock=await navigator.wakeLock.request('screen')}catch{}}});
+ window.addEventListener('keydown',e=>{if(e.key==='Escape'){['cooking-modal','profile-survey-modal','privacy-modal','delete-account-modal','clear-data-modal'].forEach(id=>closeModal(id))}});
+})();
+</script>
+
 </body>
 </html>
