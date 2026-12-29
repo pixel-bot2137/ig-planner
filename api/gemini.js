@@ -57,7 +57,7 @@ function preferenceText(preferences) {
     '- Maksymalny czas przygotowania: ' + preferences.cookingTime,
     '- Notatki / posiadane produkty: ' + (preferences.fridgeNotes || 'brak'),
     'Nie proponuj niczego z wykluczonych grup.',
-  ].join('\\n');
+  ].join('\n');
 }
 function badRequest(res) {
   return res.status(400).json({ error: 'Nieprawidłowe dane żądania.' });
@@ -96,7 +96,7 @@ export default async function handler(req, res) {
       '2. Nabiał i jajka',
       '3. Mięso/Ryby/Strączki',
       '4. Produkty suche i przyprawy',
-    ].join('\\n');
+    ].join('\n');
     contents = [{ parts: [{ text: prompt }] }];
     generationConfig = { responseMimeType: 'application/json', responseSchema: mealPlanSchema, temperature: 0.7, maxOutputTokens: 8192 };
   } else if (task === 'swap-meal') {
