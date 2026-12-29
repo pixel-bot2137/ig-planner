@@ -111,6 +111,7 @@ export default async function handler(req, res) {
       '- Zwróć bazowe ilości składników i listę zakupów dla 1 osoby; aplikacja przeliczy je na wybraną liczbę porcji: ' + preferences.servings,
       preferenceText(preferences),
       'Dołącz skonsolidowaną listę zakupów w dokładnie 4 kategoriach:',
+      'Wszystkie składniki każdego posiłku i każda pozycja listy zakupów MUSZĄ mieć ilość liczbową oraz jednostkę. Nie zwracaj samych nazw produktów. Używaj np. „120 g płatków owsianych”, „2 jajka”, „1,5 łyżki oliwy”, „250 ml mleka”. Dla produktów liczonych podaj liczbę sztuk, kromek, puszek, opakowań itp. Listę zakupów skonsoliduj dla całego jadłospisu i podaj bazowe ilości dla 1 osoby; aplikacja przelicza je na wybraną liczbę porcji.',
       '1. Warzywa i owoce',
       '2. Nabiał i jajka',
       '3. Mięso/Ryby/Strączki',
