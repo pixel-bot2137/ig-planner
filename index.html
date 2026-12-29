@@ -748,95 +748,6 @@
         // Bezpieczny endpoint serwerowy na Vercel
         const apiUrl = '/api/gemini';
 
-        const SYSTEM_PROMPT = `Jesteś doświadczonym polskim dietetykiem klinicznym specjalizującym się w insulinooporności i diecie o niskim indeksie glikemicznym (niski IG).
-Układasz praktyczne, smaczne jadłospisy oraz zamienniki.
-Zasady bezwzględne:
-1. Każdy posiłek musi mieć niski lub nisko-średni indeks glikemiczny (IG) oraz niski ładunek glikemiczny (ŁG).
-2. Łącz węglowodany złożone (kasza gryczana, pęczak, chleb żytni razowy, płatki owsiane górskie, makaron pełnoziarnisty) z białkiem (jaja, skyr, serek wiejski, tofu, drób, ryby, strączki), zdrowym tłuszczem (oliwa, awokado, orzechy, pestki) i warzywami.
-3. ZERO cukru dodanego, białej mąki, słodkich płatków i białego pieczywa.
-4. Używaj wyłącznie łatwo dostępnych produktów z polskich sklepów (Biedronka, Lidl).
-5. Odpowiadaj WYŁĄCZNIE poprawnym formatem JSON zgodnym ze schematem.`;
-
-        const mealPlanSchema = {
-            type: "OBJECT",
-            properties: {
-                days: {
-                    type: "ARRAY",
-                    items: {
-                        type: "OBJECT",
-                        properties: {
-                            dayNumber: { type: "INTEGER" },
-                            dayTitle: { type: "STRING" },
-                            meals: {
-                                type: "ARRAY",
-                                items: {
-                                    type: "OBJECT",
-                                    properties: {
-                                        type: { type: "STRING" },
-                                        name: { type: "STRING" },
-                                        giLevel: { type: "STRING" },
-                                        prepTime: { type: "STRING" },
-                                        calories: { type: "INTEGER" },
-                                        protein: { type: "INTEGER" },
-                                        fat: { type: "INTEGER" },
-                                        carbs: { type: "INTEGER" },
-                                        ingredients: { type: "ARRAY", items: { type: "STRING" } },
-                                        instructions: { type: "STRING" }
-                                    },
-                                    required: ["type", "name", "giLevel", "prepTime", "calories", "protein", "fat", "carbs", "ingredients", "instructions"]
-                                }
-                            }
-                        },
-                        required: ["dayNumber", "dayTitle", "meals"]
-                    }
-                },
-                shoppingList: {
-                    type: "ARRAY",
-                    items: {
-                        type: "OBJECT",
-                        properties: {
-                            category: { type: "STRING" },
-                            items: { type: "ARRAY", items: { type: "STRING" } }
-                        },
-                        required: ["category", "items"]
-                    }
-                }
-            },
-            required: ["days", "shoppingList"]
-        };
-
-        const singleMealSchema = {
-            type: "OBJECT",
-            properties: {
-                type: { type: "STRING" },
-                name: { type: "STRING" },
-                giLevel: { type: "STRING" },
-                prepTime: { type: "STRING" },
-                calories: { type: "INTEGER" },
-                protein: { type: "INTEGER" },
-                fat: { type: "INTEGER" },
-                carbs: { type: "INTEGER" },
-                ingredients: { type: "ARRAY", items: { type: "STRING" } },
-                instructions: { type: "STRING" }
-            },
-            required: ["type", "name", "giLevel", "prepTime", "calories", "protein", "fat", "carbs", "ingredients", "instructions"]
-        };
-
-        function escapeHtml(value) {
-            return String(value ?? '').replace(/[&<>"']/g, char => ({
-                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-            })[char]);
-        }
-
-        function safeImageUrl(value) {
-            try {
-                const url = new URL(String(value || ''), window.location.origin);
-                return ['http:', 'https:'].includes(url.protocol) ? escapeHtml(url.href) : '';
-            } catch (_) {
-                return '';
-            }
-        }
-
         function initPWA() {
             const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
                 <rect width="512" height="512" rx="112" fill="#4b6c5b"/>
@@ -1320,33 +1231,14 @@ Zasady bezwzględne:
             document.getElementById('view-generator').classList.add('hidden');
             loading.classList.remove('hidden');
 
-            const userPrompt = `Ułóż spersonalizowany jadłospis o niskim indeksie glikemicznym.
-- Liczba dni: ${days}
-- Posiłki dziennie: ${mealsPerDay} (${mealsPerDay === 3 ? 'Śniadanie, Obiad, Kolacja' : 'Śniadanie, II Śniadanie, Obiad, Kolacja'})
-- Czas gotowania: ${cookingTime}
-- Wykluczenia: ${exclusions.length ? exclusions.join(', ') : 'brak'}
-- Uwagi z lodówki: ${fridgeNotes || 'brak'}
-Dodaj skonsolidowaną listę zakupów pogrupowaną dokładnie na 4 kategorie:
-1. "Warzywa i owoce"
-2. "Nabiał i jajka"
-3. "Mięso/Ryby/Strączki"
-4. "Produkty suche i przyprawy"`;
-
             try {
-                const payload = {
-                    contents: [{ parts: [{ text: userPrompt }] }],
-                    systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-                    generationConfig: {
-                        responseMimeType: "application/json",
-                        responseSchema: mealPlanSchema,
-                        temperature: 0.7
-                    }
-                };
-
                 const result = await fetchWithRetry(apiUrl, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
+                    body: JSON.stringify({
+                        task: 'plan',
+                        preferences: { days, mealsPerDay, cookingTime, exclusions, fridgeNotes }
+                    })
                 });
 
                 const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
@@ -1491,13 +1383,9 @@ Dodaj skonsolidowaną listę zakupów pogrupowaną dokładnie na 4 kategorie:
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        contents: [{ parts: [{ text: prompt }] }],
-                        systemInstruction: { parts: [{ text: SYSTEM_PROMPT + ' ' + preferenceInstruction }] },
-                        generationConfig: {
-                            responseMimeType: 'application/json',
-                            responseSchema: singleMealSchema,
-                            temperature: 0.85
-                        }
+                        task: 'swap-meal',
+                        meal: { type: meal.type, name: meal.name, calories: Number(meal.calories) || 0 },
+                        preferences
                     })
                 });
                 const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
@@ -1840,20 +1728,15 @@ Dodaj skonsolidowaną listę zakupów pogrupowaną dokładnie na 4 kategorie:
     resultWrap.style.display = 'none';
 
     try {
-      const response = await fetchWithRetry(apiUrl, {
+      const data = await fetchWithRetry(apiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          contents: [{
-            parts: [
-              { text: 'Przeanalizuj zdjęcie lodówki/produktów pod kątem diety o niskim indeksie glikemicznym (IG). Zwróć WYŁĄCZNIE poprawny JSON w formacie: {"products":["produkt1","produkt2"],"meals":[{"name":"Nazwa","gi":"Niski IG","time":"15 min","desc":"Krótki opis przygotowania"}]} (dokładnie 3 szybkie posiłki po polsku).' },
-              { inlineData: { mimeType: 'image/jpeg', data: fridgeBase64 } }
-            ]
-          }],
-          generationConfig: { responseMimeType: 'application/json', temperature: 0.5 }
+          task: 'fridge-scan',
+          imageBase64: fridgeBase64,
+          preferences: getPreferencesFromForm()
         })
       });
-      const data = response;
       const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text;
       if (!raw) throw new Error(data?.error?.message || 'Brak odpowiedzi z serwera.');
 
@@ -1909,18 +1792,15 @@ Dodaj skonsolidowaną listę zakupów pogrupowaną dokładnie na 4 kategorie:
 
     btn.disabled = true; status.style.display = 'block'; result.style.display = 'none';
     try {
-      const response = await fetchWithRetry(apiUrl, {
+      const data = await fetchWithRetry(apiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          contents: [{
-            parts: [{
-              text: `Jesteś polskim dietetykiem klinicznym (insulinooporność). Użytkownik pyta o produkt: "${product}". Odpowiedz krótko i konkretnie po polsku:\n1. Poziom IG (niski/średni/wysoki).\n2. Jak „zbić” skok cukru, jeśli jednak chce to zjeść (1 zdanie).\n3. 3 lepsze zamienniki z niskim IG dostępne w polskich sklepach.`
-            }]
-          }]
+          task: 'swap-calc',
+          product,
+          preferences: getPreferencesFromForm()
         })
       });
-      const data = response;
       const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
       if (!text) throw new Error(data?.error?.message || 'Brak odpowiedzi z serwera.');
       result.textContent = text;
