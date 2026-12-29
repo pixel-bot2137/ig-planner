@@ -1123,13 +1123,19 @@
             btn.disabled = true;
             btn.textContent = authMode === 'login' ? 'Logowanie...' : 'Tworzenie konta...';
             try {
+                let credential;
                 if (authMode === 'login') {
-                    await window.FirebaseBridge.loginEmail(email, password);
-                    showToast('Zalogowano pomyślnie!');
+                    credential = await window.FirebaseBridge.loginEmail(email, password);
                 } else {
-                    await window.FirebaseBridge.registerEmail(name, email, password);
-                    showToast('Konto utworzone i zsynchronizowane!');
+                    credential = await window.FirebaseBridge.registerEmail(name, email, password);
                 }
+                const signedInUser = credential?.user || window.FirebaseBridge?.auth?.currentUser;
+                if (!signedInUser) throw { code: 'auth/internal-error' };
+                currentUser = signedInUser;
+                updateAccountUI();
+                switchView('account');
+                Promise.resolve(window.onFirebaseUserChanged?.(signedInUser)).catch(() => {});
+                showToast(authMode === 'login' ? 'Zalogowano pomyślnie!' : 'Konto utworzone i zsynchronizowane!');
                 closeAuthModal();
                 document.getElementById('auth-form').reset();
             } catch (err) {
@@ -1143,7 +1149,13 @@
         async function handleGoogleSignIn() {
             hideAuthError();
             try {
-                await window.FirebaseBridge.loginGoogle();
+                const credential = await window.FirebaseBridge.loginGoogle();
+                const signedInUser = credential?.user || window.FirebaseBridge?.auth?.currentUser;
+                if (!signedInUser) throw { code: 'auth/internal-error' };
+                currentUser = signedInUser;
+                updateAccountUI();
+                switchView('account');
+                Promise.resolve(window.onFirebaseUserChanged?.(signedInUser)).catch(() => {});
                 showToast('Zalogowano przez Google!');
                 closeAuthModal();
             } catch (err) {
